@@ -45,7 +45,7 @@ func (m *Manager) tryRefreshExecutionAuthAfterUnauthorized(ctx context.Context, 
 		updated.Runtime = auth.Runtime
 	}
 	preserveHomeRoutingAttributes(updated, auth)
-	prepared, errPrepare := m.prepareHomeAuthSnapshot(ctx, executor, updated)
+	prepared, errPrepare := m.prepareHomeAuthSnapshot(ctx, executor, updated, false)
 	if errPrepare != nil {
 		return auth, false, errPrepare
 	}
@@ -67,7 +67,7 @@ func (m *Manager) RefreshHomeSelectionAfterUnauthorized(ctx context.Context, sel
 		currentToken := authAccessToken(current)
 		failedToken := authAccessToken(failedAuth)
 		if currentToken != "" && failedToken != "" && currentToken != failedToken {
-			prepared, errPrepare := m.prepareHomeAuthSnapshot(ctx, selection.Executor, current)
+			prepared, errPrepare := m.prepareHomeAuthSnapshot(ctx, selection.Executor, current, false)
 			if errPrepare != nil {
 				return current, false, errPrepare
 			}
