@@ -202,9 +202,7 @@ retain the corresponding business operation's fields.
 
 The login URL is shared by all providers. Set the required `provider` query
 parameter to `claude`, `codex`, `antigravity`, `kimi`, `kimi-ai`, `xai`, `devin`,
-`meta`, `qoder`, `kilo`, `cursor`, `gitlab` (OAuth; pass `client_id`),
-`github` (alias `github-copilot`), `kiro` (`method=aws` device flow by default,
-or `method=google`/`method=github`), or a registered plugin provider ID. For example:
+`copilot`, `meta`, or a registered plugin provider ID. For example:
 
 ```http
 GET /v8/management/oauth/auth-url?provider=codex
@@ -220,9 +218,7 @@ consumption; operators may explicitly opt in by passing `verify: true` (and opti
 `verify_model`) when starting the targeted login, or trigger verification explicitly
 after adoption via `POST /v8/management/credentials/verify` (`{"name":"<file>","model":"<optional-model>"}`).
 The login response includes the authorization URL and a session `state` (plus `target_auth_id`
-when targeted). Device flows add `flow: "device"` and, when the provider issues
-them, `user_code` and `expires_in` (seconds). Use that state for status queries
-and cancellation; cancelling a session also stops its background poll.
+when targeted). Use that state for status queries and cancellation.
 
 Callbacks accept `provider`, `state`, `code`, and `error` as GET query parameters
 or POST JSON fields. POST also accepts `redirect_url` containing the complete
@@ -350,131 +346,5 @@ files in their original layout; existing v8 files are saved in the latest v8
 layout. `PUT /v0/management/config.yaml` still replaces the complete file and
 accepts legacy, new, or mixed layouts, normalizing v8 documents on save.
 
-Plugin OAuth uses the shared v8 login endpoint. Device authorization plugins
-can set `AuthLoginStartResponse.UserCode` to expose a public `user_code` and
-`flow: "device"`; the response also includes `expires_in` when a future expiry
-is available. Private polling material in `Metadata` stays on the server.
-Other plugin-defined HTTP
+Plugin OAuth uses the shared v8 login endpoint. Other plugin-defined HTTP
 extensions retain their declared `/v0/management` routes.
-
-## OpenCode gateway keys
-
-Configure Zen and Go credentials in `api-keys.opencode` and
-`api-keys.opencode-go`, respectively, using the same grouped key layout as
-other v8 providers. The gateway supplies the default base URL when omitted.
-Client access keys remain under `access.api-keys`. A key may declare
-`quota-domain` (as on every Codex-style key family) to name its quota pool;
-omitted, it draws from the provider pool `opencode` or `opencode-go`.
-
-Config keys are not credential files, so `GET /credentials` does not list them.
-`GET /observability/usage/api-keys` reports each key, grouped by provider and
-keyed by `base_url|api_key`, with a `state` object: the routing inventory's
-credential view of the whole key (`credential_ref`, `quota_domain`, `health`,
-`quota` with `status`, `remaining` and `resets_at`, and `suspension` with a
-local `reason` such as `cooldown` or `disabled` and its `resumes_at`). Provider
-error text is never included. `/v0/management/api-key-usage` keeps its original
-payload without `state`.
-
-## Local rate limits
-
-Any key entry of an `api-keys` family (gemini, interactions, vertex, codex,
-claude, xai, meta, opencode, opencode-go and openai-compatibility keys) and any
-published `model-routing` direct route accepts a `rate-limit` block. Omitted
-fields apply no limit; durations use Go syntax (`500ms`, `2s`).
-
-| Field | Meaning |
-| --- | --- |
-| `min-interval` | Minimum spacing between two request starts. |
-| `max-interval` | Randomizes the spacing up to this value (default `min-interval`). |
-| `jitter-percent` | Varies each spacing by up to this fraction (0 to 1). |
-| `daily-max-requests` | Caps request starts per UTC day. |
-| `max-concurrency` | Requests in flight; further requests queue instead of failing (`1` serializes). |
-| `backoff-base` | Pause after the first consecutive upstream failure. |
-| `backoff-max` | Caps the failure pause. |
-| `backoff-multiplier` | Pause growth per consecutive failure (default 2). |
-
-The auth conductor admits each inference request (non-streaming and
-streaming) before it reaches the upstream: first through the limit of the
-published route it executes, then through the limit of the selected
-credential. A streaming request keeps its slot until the stream ends. A key at
-its daily cap is skipped for that request (another credential may serve it;
-with none left the request fails with `429` and `Retry-After`); a route at its
-daily cap fails with `429 route_rate_limited`, which the routing failure policy
-may classify for failover. Invalid blocks are rejected at config load and at
-routing publication. `kiro-rate-limit` runs on the same limiter.
-
-The routing inventory adds `rate_limit` to each route and credential that
-configures one, and the v8 API-key usage `state` carries the key's
-`rate_limit`: the configured `min_interval_ms`, `max_interval_ms`,
-`daily_max_requests` and `max_concurrency`, plus `in_flight`, `waiting`,
-`daily_requests`, `daily_resets_at`, `next_allowed_at`, `cooldown_until` and
-`fail_count`.
-
-## DataCosmos routing publication
-
-For OpenAI-compatible accounts, a per-key `quota-domain` in
-`api-keys.openai-compatibility` is carried through to inventory and execution
-evidence. Use the same identifier for credentials sharing one quota pool.
-
-The standard management API remains under `/v8/management`. A standalone
-CLIProxy with the routing publisher adds only the following authenticated
-operations under `/v8dc/management/routing`:
-
-| Method | Resource | Result |
-| --- | --- | --- |
-| GET | `model-inventory` | Registered runtime routes, credential eligibility without secret values, and the adopted generation. |
-| GET | `config.yaml` | Adopted `model-routing` YAML and its generation ETag; an empty runtime returns `model-routing: null`. |
-| PUT | `config.yaml` | Activate a YAML document containing only `model-routing` and return the adopted-generation receipt and ETag. |
-
-Bootstrap uses `If-None-Match: *`. Subsequent publications use the full ETag
-received from the routing resource as `If-Match`. A stale identity returns
-`412`; a missing or ambiguous precondition returns `428`. The ordinary v8
-configuration ETag identifies file bytes and cannot authorize a routing update.
-The ordinary v8 configuration API retains the published routing block but
-rejects attempts to modify or remove it.
-
-An inference request for a direct runtime model may use its inventory selector
-in `X-CLIProxy-Route-Selector` before the first publication and when a later
-publication does not yet contain that selector. The proxy resolves that selector
-against its live registered routes and returns execution evidence for the
-credential used. This does not create an alias or add the route to any lane.
-
-
-For a credential-specific probe, also send `X-CLIProxy-Credential-Ref` with
-the opaque reference from the live inventory. The reference must belong to the
-requested direct route. Unavailable credentials and mismatched references
-fail without switching accounts. The response echoes the reference that
-executed; the request selector is not sent upstream.
-
-
-A selectable published route may name a nonempty subset of live credentials.
-Its quota domains must describe that subset, and all published protocols
-must be executable by every included credential.
-
-
-A lane candidate may further narrow its direct route for a variant. Its
-credential references, protocols and quota domains must be subsets of that
-route, and its quota domains must match its own credential references.
-
-Live inventory credentials include a secret-free `revision`, derived from
-their registration epoch and credential version. A change invalidates
-in-flight qualification evidence even when the opaque account reference
-and the published generation stay the same.
-
-
-AI Hub includes that revision in the published credential references. The
-publisher rejects stale revisions; alias selection also checks the revision
-against the live credential before using it. The account reference alone
-does not establish that a rotated grant passed qualification.
-
-The execution boundary rechecks the prepared credential against the live
-registration. A stale candidate is classified as a credential failure
-before any upstream bytes are sent. Responses report
-`X-CLIProxy-Credential-Revision` from the credential actually handed to the
-executor.
-
-
-OpenCode DeepSeek Flash routes use the current gateway IDs published by
-the provider. An older name or a free-tier suffix is not enough to establish
-a route. An account-level balance or free-tier denial remains a failed probe;
-do not classify it as an invalid inference response.

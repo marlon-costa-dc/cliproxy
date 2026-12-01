@@ -12,19 +12,49 @@ import (
 
 const homeResultExecutorType = "home-result"
 
+type homeAuthPreparationModelKey struct{}
+
+// ReportHomeAuthPreparationFailure publishes an upstream 401 or 429 using the
+// credential snapshot used for that call. Report from the preparer, not from each
+// request waiting on a shared preparation.
+func ReportHomeAuthPreparationFailure(ctx context.Context, auth *Auth, status int, body []byte) {
+	if ctx == nil || (status != http.StatusUnauthorized && status != http.StatusTooManyRequests) {
+		return
+	}
+	model, _ := ctx.Value(homeAuthPreparationModelKey{}).(string)
+	if model == "" || auth == nil {
+		return
+	}
+	publishHomeCredentialFailure(ctx, auth, auth.Provider, model, AccessTokenSHA256(auth), status, string(body))
+}
+
 // ReportHomeUnauthorized publishes a result-only zero-token usage record for an
 // upstream 401 attempt that did not pass through an executor UsageReporter.
-func (m *Manager) ReportHomeUnauthorized(ctx context.Context, auth *Auth, provider, model string) {
-	m.ReportHomeUnauthorizedBody(ctx, auth, provider, model, "upstream unauthorized")
+func (m *Manager) ReportHomeUnauthorized(ctx context.Context, auth *Auth, provider, model string, upstreamBody ...[]byte) {
+	failureBody := ""
+	if len(upstreamBody) > 0 {
+		failureBody = string(upstreamBody[0])
+	}
+	m.reportHomeUnauthorized(ctx, auth, provider, model, AccessTokenSHA256(auth), failureBody)
 }
 
 // ReportHomeUnauthorizedBody publishes the upstream 401 body with the usage record.
 func (m *Manager) ReportHomeUnauthorizedBody(ctx context.Context, auth *Auth, provider, model, body string) {
-	m.reportHomeUnauthorized(ctx, auth, provider, model, AccessTokenSHA256(auth), body)
+	m.ReportHomeUnauthorized(ctx, auth, provider, model, []byte(body))
 }
 
-func (m *Manager) reportHomeUnauthorized(ctx context.Context, auth *Auth, provider, model, accessTokenSHA256, body string) {
-	if m == nil || auth == nil {
+func (m *Manager) reportHomeUnauthorized(ctx context.Context, auth *Auth, provider, model, accessTokenSHA256, failureBody string) {
+	if m == nil {
+		return
+	}
+	if failureBody == "" {
+		failureBody = "upstream unauthorized"
+	}
+	publishHomeCredentialFailure(ctx, auth, provider, model, accessTokenSHA256, http.StatusUnauthorized, failureBody)
+}
+
+func publishHomeCredentialFailure(ctx context.Context, auth *Auth, provider, model, accessTokenSHA256 string, status int, failureBody string) {
+	if auth == nil {
 		return
 	}
 	authIndex := strings.TrimSpace(auth.Index)
@@ -32,12 +62,6 @@ func (m *Manager) reportHomeUnauthorized(ctx context.Context, auth *Auth, provid
 		authIndex = strings.TrimSpace(auth.EnsureIndex())
 	}
 	accessTokenSHA256 = strings.TrimSpace(accessTokenSHA256)
-	if authIndex == "" && strings.TrimSpace(auth.ID) != "" {
-		authIndex = strings.TrimSpace(auth.ID)
-	}
-	if accessTokenSHA256 == "" {
-		accessTokenSHA256 = authIndex
-	}
 	if authIndex == "" || accessTokenSHA256 == "" {
 		return
 	}
@@ -79,8 +103,8 @@ func (m *Manager) reportHomeUnauthorized(ctx context.Context, auth *Auth, provid
 		RequestedAt:       time.Now(),
 		Failed:            true,
 		Fail: coreusage.Failure{
-			StatusCode: http.StatusUnauthorized,
-			Body:       body,
+			StatusCode: status,
+			Body:       failureBody,
 		},
 	})
 }
