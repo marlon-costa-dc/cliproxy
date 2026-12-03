@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"slices"
+
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
@@ -35,5 +37,8 @@ func RouteProtocols(route registry.RegisteredRouteSnapshot) []string {
 			protocols = append(protocols, protocol)
 		}
 	}
-	return protocols
+	// The inventory contract carries protocols unique and sorted, as the
+	// declared ones are; the derivation order is the formats' order.
+	slices.Sort(protocols)
+	return slices.Compact(protocols)
 }
