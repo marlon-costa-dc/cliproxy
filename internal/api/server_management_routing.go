@@ -14,6 +14,7 @@ import (
 // Its receipt describes a generation already available to inference.
 type RoutingPublisher interface {
 	RoutingState() modelrouting.ActiveStateV2
+	RoutingBase() modelrouting.ActiveStateV2
 	RoutingInventory() (modelrouting.Inventory, error)
 	PublishRouting(context.Context, []byte, *modelrouting.ActiveIdentityV2) (modelrouting.ActivationReceiptV2, error)
 }
@@ -34,7 +35,7 @@ func (s *Server) registerRoutingManagement(p RoutingPublisher) {
 		c.JSON(http.StatusOK, inventory)
 	})
 	routes.GET("/config.yaml", func(c *gin.Context) {
-		state := p.RoutingState()
+		state := p.RoutingBase()
 		if state.Identity == nil && state.Projection == nil && state.LoadedAt == nil {
 			c.Data(http.StatusOK, "application/yaml", []byte("model-routing: null\n"))
 			return

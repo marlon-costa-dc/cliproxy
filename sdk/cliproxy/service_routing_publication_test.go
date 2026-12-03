@@ -191,6 +191,11 @@ func TestRestartWithStaleGenerationServesAndAcceptsReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The routing resource serves the refused generation as the publication
+	// base, so a publisher reads the ETag it must send as its precondition.
+	if base := svc.RoutingBase(); base.Identity == nil || *base.Identity != staleIdentity || base.Projection == nil {
+		t.Fatal("the refused generation is not served as the publication base")
+	}
 
 	replacement := &modelrouting.Config{
 		SchemaVersion: modelrouting.SchemaVersion, Generation: 8, SnapshotDigest: modelrouting.ConfigDigest([]byte("live")),
