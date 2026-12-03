@@ -14,7 +14,7 @@ func (m *Manager) localRouteCandidates(local modelrouting.LocalRoute) ([]Routing
 	seen := make(map[string]struct{})
 	var candidates []RoutingCandidate
 	for index, registered := range registry.GetGlobalRegistry().RegisteredRouteSnapshots() {
-		if registered.RuntimeModelID != local.RuntimeModelID || len(registered.RoutingProtocols()) == 0 {
+		if registered.RuntimeModelID != local.RuntimeModelID || len(RouteProtocols(registered)) == 0 {
 			continue
 		}
 		key, errKey := registered.RoutingKey(index)
