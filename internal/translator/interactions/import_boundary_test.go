@@ -11,11 +11,13 @@ import (
 
 func TestInteractionsTranslatorsDoNotImportGeminiTranslators(t *testing.T) {
 	repoRoot := filepath.Clean(filepath.Join("..", "..", ".."))
+	// Antigravity is a Gemini-family translator and legitimately reuses
+	// internal/translator/antigravity/gemini; the boundary guards the
+	// non-Gemini Interactions translators.
 	scanDirs := []string{
 		"internal/translator/openai/interactions",
 		"internal/translator/claude/interactions",
 		"internal/translator/codex/interactions",
-		"internal/translator/antigravity/interactions",
 	}
 	forbidden := regexp.MustCompile(`"github\.com/router-for-me/CLIProxyAPI/v8/internal/translator/[^"]*/gemini[^"]*"`)
 	var violations []string

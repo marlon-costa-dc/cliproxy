@@ -19,6 +19,7 @@ import (
 
 	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
 	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
@@ -839,7 +840,7 @@ func TestThinkingE2EMatrix_Suffix(t *testing.T) {
 			expectValue: "medium",
 			expectErr:   false,
 		},
-		// Case 68: Budget 64000 → passthrough logic → xhigh
+		// Case 68: Budget 64000 → passthrough logic → max
 		{
 			name:        "68",
 			from:        "gemini",
@@ -847,7 +848,7 @@ func TestThinkingE2EMatrix_Suffix(t *testing.T) {
 			model:       "user-defined-model(64000)",
 			inputJSON:   `{"model":"user-defined-model(64000)","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`,
 			expectField: "reasoning_effort",
-			expectValue: "xhigh",
+			expectValue: "max",
 			expectErr:   false,
 		},
 		// Case 69: Budget 0 → passthrough logic → none
@@ -894,7 +895,7 @@ func TestThinkingE2EMatrix_Suffix(t *testing.T) {
 			expectValue: "medium",
 			expectErr:   false,
 		},
-		// Case 73: Budget 64000 → passthrough logic → xhigh
+		// Case 73: Budget 64000 → passthrough logic → max
 		{
 			name:        "73",
 			from:        "claude",
@@ -902,7 +903,7 @@ func TestThinkingE2EMatrix_Suffix(t *testing.T) {
 			model:       "user-defined-model(64000)",
 			inputJSON:   `{"model":"user-defined-model(64000)","messages":[{"role":"user","content":"hi"}]}`,
 			expectField: "reasoning.effort",
-			expectValue: "xhigh",
+			expectValue: "max",
 			expectErr:   false,
 		},
 		// Case 74: Budget 0 → passthrough logic → none
@@ -1091,134 +1092,116 @@ func TestThinkingE2EMatrix_Suffix(t *testing.T) {
 			includeThoughts: "",
 			expectErr:       false,
 		},
-		// Case 95: Gemini-CLI to Antigravity, budget 8192 → passthrough (normal value)
-		{
-			name:            "95",
-			from:            "gemini-cli",
-			to:              "antigravity",
-			model:           "gemini-budget-model(8192)",
-			inputJSON:       `{"model":"gemini-budget-model(8192)","request":{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}}`,
-			expectField:     "request.generationConfig.thinkingConfig.thinkingBudget",
-			expectValue:     "8192",
-			includeThoughts: "",
-			expectErr:       false,
-		},
 
-		// GitHub Copilot tests: gpt-5, gpt-5.1, gpt-5.2 (Levels=low/medium/high, some with none/xhigh)
-		// Testing /chat/completions endpoint (openai format) - with suffix
-
-		// Case 112: OpenAI to gpt-5, level high → high
+		// Global max effort and clamping after conversion.
+		// Case 90: Keep an explicitly supported max effort.
 		{
-			name:        "112",
-			from:        "openai",
-			to:          "github-copilot",
-			model:       "gpt-5(high)",
-			inputJSON:   `{"model":"gpt-5(high)","messages":[{"role":"user","content":"hi"}]}`,
-			expectField: "reasoning_effort",
-			expectValue: "high",
-			expectErr:   false,
+			name:        "90",
+			from:        "openai-response",
+			to:          "codex",
+			model:       "level-max-model(max)",
+			inputJSON:   `{"model":"level-max-model(max)","input":[{"role":"user","content":"hi"}]}`,
+			expectField: "reasoning.effort",
+			expectValue: "max",
 		},
-		// Case 113: OpenAI to gpt-5, level none → clamped to low (ZeroAllowed=false)
+		// Case 91: 32768 is the last budget in the xhigh band.
 		{
-			name:        "113",
-			from:        "openai",
-			to:          "github-copilot",
-			model:       "gpt-5(none)",
-			inputJSON:   `{"model":"gpt-5(none)","messages":[{"role":"user","content":"hi"}]}`,
-			expectField: "reasoning_effort",
-			expectValue: "low",
-			expectErr:   false,
-		},
-		// Case 114: OpenAI to gpt-5.1, level none → none (ZeroAllowed=true)
-		{
-			name:        "114",
-			from:        "openai",
-			to:          "github-copilot",
-			model:       "gpt-5.1(none)",
-			inputJSON:   `{"model":"gpt-5.1(none)","messages":[{"role":"user","content":"hi"}]}`,
-			expectField: "reasoning_effort",
-			expectValue: "none",
-			expectErr:   false,
-		},
-		// Case 115: OpenAI to gpt-5.2, level xhigh → xhigh
-		{
-			name:        "115",
-			from:        "openai",
-			to:          "github-copilot",
-			model:       "gpt-5.2(xhigh)",
-			inputJSON:   `{"model":"gpt-5.2(xhigh)","messages":[{"role":"user","content":"hi"}]}`,
-			expectField: "reasoning_effort",
+			name:        "91",
+			from:        "gemini",
+			to:          "codex",
+			model:       "level-max-model(32768)",
+			inputJSON:   `{"model":"level-max-model(32768)","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`,
+			expectField: "reasoning.effort",
 			expectValue: "xhigh",
-			expectErr:   false,
 		},
-		// Case 116: OpenAI to gpt-5, level xhigh → clamped to high
+		// Case 92: 32769 is the first budget in the max band.
 		{
-			name:        "116",
-			from:        "openai",
-			to:          "github-copilot",
-			model:       "gpt-5(xhigh)",
-			inputJSON:   `{"model":"gpt-5(xhigh)","messages":[{"role":"user","content":"hi"}]}`,
-			expectField: "reasoning_effort",
+			name:        "92",
+			from:        "gemini",
+			to:          "codex",
+			model:       "level-max-model(32769)",
+			inputJSON:   `{"model":"level-max-model(32769)","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`,
+			expectField: "reasoning.effort",
+			expectValue: "max",
+		},
+		// Case 93: Budgets above 128000 still select max.
+		{
+			name:        "93",
+			from:        "gemini",
+			to:          "codex",
+			model:       "level-max-model(128001)",
+			inputJSON:   `{"model":"level-max-model(128001)","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`,
+			expectField: "reasoning.effort",
+			expectValue: "max",
+		},
+		// Case 94: Clamp a derived level to the same-protocol model maximum.
+		{
+			name:        "94",
+			from:        "gemini",
+			to:          "gemini",
+			model:       "level-subset-model(64000)",
+			inputJSON:   `{"model":"level-subset-model(64000)","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`,
+			expectField: "generationConfig.thinkingConfig.thinkingLevel",
 			expectValue: "high",
-			expectErr:   false,
 		},
-		// Case 117: Claude to gpt-5.1, budget 0 → none (ZeroAllowed=true)
+		// Case 95: Clamp a derived budget to the same-protocol model maximum.
 		{
-			name:        "117",
+			name:        "95",
+			from:        "gemini",
+			to:          "gemini",
+			model:       "gemini-budget-model(max)",
+			inputJSON:   `{"model":"gemini-budget-model(max)","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`,
+			expectField: "generationConfig.thinkingConfig.thinkingBudget",
+			expectValue: "20000",
+		},
+		// Case 96: Convert max effort to its representative budget of 128000.
+		{
+			name:        "96",
 			from:        "claude",
-			to:          "github-copilot",
-			model:       "gpt-5.1(0)",
-			inputJSON:   `{"model":"gpt-5.1(0)","messages":[{"role":"user","content":"hi"}]}`,
+			to:          "claude",
+			model:       "claude-budget-model(max)",
+			inputJSON:   `{"model":"claude-budget-model(max)","messages":[{"role":"user","content":"hi"}]}`,
+			expectField: "thinking.budget_tokens",
+			expectValue: "128000",
+		},
+		// Case 97: Raise the budget for minimal effort to the Claude model minimum.
+		{
+			name:        "97",
+			from:        "claude",
+			to:          "claude",
+			model:       "claude-budget-model(minimal)",
+			inputJSON:   `{"model":"claude-budget-model(minimal)","messages":[{"role":"user","content":"hi"}]}`,
+			expectField: "thinking.budget_tokens",
+			expectValue: "1024",
+		},
+		// Case 98: Reject explicit max on a same-protocol model without that level.
+		{
+			name:      "98",
+			from:      "gemini",
+			to:        "gemini",
+			model:     "level-subset-model(max)",
+			inputJSON: `{"model":"level-subset-model(max)","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`,
+			expectErr: true,
+		},
+		// Case 99: Clamp a derived level to the custom model levels.
+		{
+			name:        "99",
+			from:        "gemini",
+			to:          "openai",
+			model:       "user-defined-level-model(64000)",
+			inputJSON:   `{"model":"user-defined-level-model(64000)","contents":[{"role":"user","parts":[{"text":"hi"}]}]}`,
 			expectField: "reasoning_effort",
-			expectValue: "none",
-			expectErr:   false,
-		},
-
-		// GitHub Copilot tests: /responses endpoint (codex format) - with suffix
-
-		// Case 118: OpenAI-Response to gpt-5-codex, level high → high
-		{
-			name:        "118",
-			from:        "openai-response",
-			to:          "github-copilot",
-			model:       "gpt-5-codex(high)",
-			inputJSON:   `{"model":"gpt-5-codex(high)","input":[{"role":"user","content":"hi"}]}`,
-			expectField: "reasoning.effort",
-			expectValue: "high",
-			expectErr:   false,
-		},
-		// Case 119: OpenAI-Response to gpt-5.2-codex, level xhigh → xhigh
-		{
-			name:        "119",
-			from:        "openai-response",
-			to:          "github-copilot",
-			model:       "gpt-5.2-codex(xhigh)",
-			inputJSON:   `{"model":"gpt-5.2-codex(xhigh)","input":[{"role":"user","content":"hi"}]}`,
-			expectField: "reasoning.effort",
 			expectValue: "xhigh",
-			expectErr:   false,
 		},
-		// Case 120: OpenAI-Response to gpt-5.2-codex, level none → none
+		// Case 100: Clamp a derived budget to the custom model budget range.
 		{
-			name:        "120",
-			from:        "openai-response",
-			to:          "github-copilot",
-			model:       "gpt-5.2-codex(none)",
-			inputJSON:   `{"model":"gpt-5.2-codex(none)","input":[{"role":"user","content":"hi"}]}`,
-			expectField: "reasoning.effort",
-			expectValue: "none",
-			expectErr:   false,
-		},
-		// Case 121: OpenAI-Response to gpt-5-codex, level none → clamped to low (ZeroAllowed=false)
-		{
-			name:        "121",
-			from:        "openai-response",
-			to:          "github-copilot",
-			model:       "gpt-5-codex(none)",
-			inputJSON:   `{"model":"gpt-5-codex(none)","input":[{"role":"user","content":"hi"}]}`,
-			expectField: "reasoning.effort",
-			expectValue: "low",
-			expectErr:   false,
+			name:        "100",
+			from:        "openai",
+			to:          "gemini",
+			model:       "user-defined-budget-model(max)",
+			inputJSON:   `{"model":"user-defined-budget-model(max)","messages":[{"role":"user","content":"hi"}]}`,
+			expectField: "generationConfig.thinkingConfig.thinkingBudget",
+			expectValue: "20000",
 		},
 	}
 
@@ -2039,7 +2022,7 @@ func TestThinkingE2EMatrix_Body(t *testing.T) {
 			expectValue: "medium",
 			expectErr:   false,
 		},
-		// Case 68: thinkingBudget=64000 → xhigh (passthrough)
+		// Case 68: thinkingBudget=64000 → max (passthrough)
 		{
 			name:        "68",
 			from:        "gemini",
@@ -2047,7 +2030,7 @@ func TestThinkingE2EMatrix_Body(t *testing.T) {
 			model:       "user-defined-model",
 			inputJSON:   `{"model":"user-defined-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":64000}}}`,
 			expectField: "reasoning_effort",
-			expectValue: "xhigh",
+			expectValue: "max",
 			expectErr:   false,
 		},
 		// Case 69: thinkingBudget=0 → none
@@ -2094,7 +2077,7 @@ func TestThinkingE2EMatrix_Body(t *testing.T) {
 			expectValue: "medium",
 			expectErr:   false,
 		},
-		// Case 73: thinking.budget_tokens=64000 → xhigh (passthrough)
+		// Case 73: thinking.budget_tokens=64000 → max (passthrough)
 		{
 			name:        "73",
 			from:        "claude",
@@ -2102,7 +2085,7 @@ func TestThinkingE2EMatrix_Body(t *testing.T) {
 			model:       "user-defined-model",
 			inputJSON:   `{"model":"user-defined-model","messages":[{"role":"user","content":"hi"}],"thinking":{"type":"enabled","budget_tokens":64000}}`,
 			expectField: "reasoning.effort",
-			expectValue: "xhigh",
+			expectValue: "max",
 			expectErr:   false,
 		},
 		// Case 74: thinking.budget_tokens=0 → none
@@ -2285,6 +2268,118 @@ func TestThinkingE2EMatrix_Body(t *testing.T) {
 			expectValue:     "8192",
 			includeThoughts: "",
 			expectErr:       false,
+		},
+
+		// Global max effort and clamping after conversion.
+		// Case 90: Keep an explicitly supported max effort.
+		{
+			name:        "90",
+			from:        "openai-response",
+			to:          "codex",
+			model:       "level-max-model",
+			inputJSON:   `{"model":"level-max-model","input":[{"role":"user","content":"hi"}],"reasoning":{"effort":"max"}}`,
+			expectField: "reasoning.effort",
+			expectValue: "max",
+		},
+		// Case 91: 32768 is the last budget in the xhigh band.
+		{
+			name:        "91",
+			from:        "gemini",
+			to:          "codex",
+			model:       "level-max-model",
+			inputJSON:   `{"model":"level-max-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":32768}}}`,
+			expectField: "reasoning.effort",
+			expectValue: "xhigh",
+		},
+		// Case 92: 32769 is the first budget in the max band.
+		{
+			name:        "92",
+			from:        "gemini",
+			to:          "codex",
+			model:       "level-max-model",
+			inputJSON:   `{"model":"level-max-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":32769}}}`,
+			expectField: "reasoning.effort",
+			expectValue: "max",
+		},
+		// Case 93: Budgets above 128000 still select max.
+		{
+			name:        "93",
+			from:        "gemini",
+			to:          "codex",
+			model:       "level-max-model",
+			inputJSON:   `{"model":"level-max-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":128001}}}`,
+			expectField: "reasoning.effort",
+			expectValue: "max",
+		},
+		// Case 94: Clamp a derived level to the same-protocol model maximum.
+		{
+			name:        "94",
+			from:        "gemini",
+			to:          "gemini",
+			model:       "level-subset-model",
+			inputJSON:   `{"model":"level-subset-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":64000}}}`,
+			expectField: "generationConfig.thinkingConfig.thinkingLevel",
+			expectValue: "high",
+		},
+		// Case 95: Clamp a derived budget to the same-protocol model maximum.
+		{
+			name:        "95",
+			from:        "gemini",
+			to:          "gemini",
+			model:       "gemini-budget-model",
+			inputJSON:   `{"model":"gemini-budget-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingLevel":"max"}}}`,
+			expectField: "generationConfig.thinkingConfig.thinkingBudget",
+			expectValue: "20000",
+		},
+		// Case 96: Convert max effort to its representative budget of 128000.
+		{
+			name:        "96",
+			from:        "claude",
+			to:          "claude",
+			model:       "claude-budget-model",
+			inputJSON:   `{"model":"claude-budget-model","messages":[{"role":"user","content":"hi"}],"thinking":{"type":"adaptive"},"output_config":{"effort":"max"}}`,
+			expectField: "thinking.budget_tokens",
+			expectValue: "128000",
+		},
+		// Case 97: Raise the budget for minimal effort to the Claude model minimum.
+		{
+			name:        "97",
+			from:        "claude",
+			to:          "claude",
+			model:       "claude-budget-model",
+			inputJSON:   `{"model":"claude-budget-model","messages":[{"role":"user","content":"hi"}],"thinking":{"type":"adaptive"},"output_config":{"effort":"minimal"}}`,
+			expectField: "thinking.budget_tokens",
+			expectValue: "1024",
+		},
+		// Case 98: Reject explicit max on a same-protocol model without that level.
+		{
+			name:      "98",
+			from:      "gemini",
+			to:        "gemini",
+			model:     "level-subset-model",
+			inputJSON: `{"model":"level-subset-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingLevel":"max"}}}`,
+			expectErr: true,
+		},
+		// Case 99: Clamp a derived level to the custom model levels.
+		{
+			name:        "99",
+			from:        "gemini",
+			to:          "openai",
+			model:       "user-defined-level-model",
+			inputJSON:   `{"model":"user-defined-level-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":64000}}}`,
+			expectField: "reasoning_effort",
+			expectValue: "xhigh",
+		},
+		// Case 100: Clamp a derived budget to the custom model budget range.
+		{
+			name:            "100",
+			from:            "openai",
+			to:              "gemini",
+			model:           "user-defined-budget-model",
+			inputJSON:       `{"model":"user-defined-budget-model","messages":[{"role":"user","content":"hi"}],"reasoning_effort":"max"}`,
+			expectField:     "generationConfig.thinkingConfig.thinkingBudget",
+			expectValue:     "20000",
+			includeThoughts: "true",
 		},
 	}
 
@@ -2488,6 +2583,18 @@ func TestThinkingE2EProviderTargets(t *testing.T) {
 			expectValue2: "medium",
 			expectAbsent: []string{"reasoning_effort"},
 		},
+		{
+			name:         "K17",
+			from:         "gemini",
+			to:           "kimi",
+			model:        "kimi-toggle-thinking-model",
+			inputJSON:    `{"model":"kimi-toggle-thinking-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":64000}}}`,
+			expectField:  "thinking.type",
+			expectValue:  "enabled",
+			expectField2: "thinking.effort",
+			expectValue2: "high",
+			expectAbsent: []string{"reasoning_effort"},
+		},
 
 		// xAI target: Grok uses Responses-compatible reasoning.effort with Grok-specific levels.
 		{
@@ -2580,6 +2687,15 @@ func TestThinkingE2EProviderTargets(t *testing.T) {
 			expectField: "reasoning.effort",
 			expectValue: "high",
 		},
+		{
+			name:        "X11",
+			from:        "gemini",
+			to:          "xai",
+			model:       "xai-level-model",
+			inputJSON:   `{"model":"xai-level-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":64000}}}`,
+			expectField: "reasoning.effort",
+			expectValue: "high",
+		},
 
 		// Interactions target: native API uses generation_config.thinking_level and optional thinking_summaries.
 		{
@@ -2601,6 +2717,16 @@ func TestThinkingE2EProviderTargets(t *testing.T) {
 			inputJSON:   `{"model":"level-model(8192)","input":"hi"}`,
 			expectField: "generation_config.thinking_level",
 			expectValue: "medium",
+		},
+		{
+			name:         "I3",
+			from:         "interactions",
+			to:           "interactions",
+			model:        "gemini-mixed-model",
+			inputJSON:    `{"model":"gemini-mixed-model","input":"hi","generation_config":{"thinking_budget":512}}`,
+			expectField:  "generation_config.thinking_level",
+			expectValue:  "low",
+			expectAbsent: []string{"generation_config.thinking_budget"},
 		},
 		// Responses client against a chat-shaped provider. Because thinking is read
 		// back off the translated body, this pair only works if the request translator
@@ -2648,6 +2774,24 @@ func TestThinkingE2EProviderTargets(t *testing.T) {
 	}
 
 	runThinkingTests(t, cases)
+}
+
+func TestThinkingE2EDevinModelUID(t *testing.T) {
+	cases := []struct {
+		name    string
+		model   string
+		wantUID string
+	}{
+		{"D1", "MODEL_GPT_5_2(32768)", "MODEL_GPT_5_2_XHIGH"},
+		{"D2", "glm-5-2(32769)", "glm-5-2-max"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := helps.ResolveDevinChatModelUID(tc.model, "", 0); got != tc.wantUID {
+				t.Errorf("model %q resolved to %q, want %q", tc.model, got, tc.wantUID)
+			}
+		})
+	}
 }
 
 // TestThinkingE2EInteractionsMatrix covers the Interactions protocol in both
@@ -2754,124 +2898,6 @@ func TestThinkingE2EInteractionsMatrix(t *testing.T) {
 			expectField2: "generation_config.thinking_summaries",
 			expectValue2: "auto",
 		},
-
-		// GitHub Copilot tests: gpt-5, gpt-5.1, gpt-5.2 (Levels=low/medium/high, some with none/xhigh)
-		// Testing /chat/completions endpoint (openai format) - with body params
-
-		// Case 112: OpenAI to gpt-5, reasoning_effort=high → high
-		{
-			name:        "112",
-			from:        "openai",
-			to:          "github-copilot",
-			model:       "gpt-5",
-			inputJSON:   `{"model":"gpt-5","messages":[{"role":"user","content":"hi"}],"reasoning_effort":"high"}`,
-			expectField: "reasoning_effort",
-			expectValue: "high",
-			expectErr:   false,
-		},
-		// Case 113: OpenAI to gpt-5, reasoning_effort=none → clamped to low (ZeroAllowed=false)
-		{
-			name:        "113",
-			from:        "openai",
-			to:          "github-copilot",
-			model:       "gpt-5",
-			inputJSON:   `{"model":"gpt-5","messages":[{"role":"user","content":"hi"}],"reasoning_effort":"none"}`,
-			expectField: "reasoning_effort",
-			expectValue: "low",
-			expectErr:   false,
-		},
-		// Case 114: OpenAI to gpt-5.1, reasoning_effort=none → none (ZeroAllowed=true)
-		{
-			name:        "114",
-			from:        "openai",
-			to:          "github-copilot",
-			model:       "gpt-5.1",
-			inputJSON:   `{"model":"gpt-5.1","messages":[{"role":"user","content":"hi"}],"reasoning_effort":"none"}`,
-			expectField: "reasoning_effort",
-			expectValue: "none",
-			expectErr:   false,
-		},
-		// Case 115: OpenAI to gpt-5.2, reasoning_effort=xhigh → xhigh
-		{
-			name:        "115",
-			from:        "openai",
-			to:          "github-copilot",
-			model:       "gpt-5.2",
-			inputJSON:   `{"model":"gpt-5.2","messages":[{"role":"user","content":"hi"}],"reasoning_effort":"xhigh"}`,
-			expectField: "reasoning_effort",
-			expectValue: "xhigh",
-			expectErr:   false,
-		},
-		// Case 116: OpenAI to gpt-5, reasoning_effort=xhigh → clamped to high
-		{
-			name:        "116",
-			from:        "openai",
-			to:          "github-copilot",
-			model:       "gpt-5",
-			inputJSON:   `{"model":"gpt-5","messages":[{"role":"user","content":"hi"}],"reasoning_effort":"xhigh"}`,
-			expectField: "reasoning_effort",
-			expectValue: "high",
-			expectErr:   false,
-		},
-		// Case 117: Claude to gpt-5.1, thinking.budget_tokens=0 → none (ZeroAllowed=true)
-		{
-			name:        "117",
-			from:        "claude",
-			to:          "github-copilot",
-			model:       "gpt-5.1",
-			inputJSON:   `{"model":"gpt-5.1","messages":[{"role":"user","content":"hi"}],"thinking":{"type":"enabled","budget_tokens":0}}`,
-			expectField: "reasoning_effort",
-			expectValue: "none",
-			expectErr:   false,
-		},
-
-		// GitHub Copilot tests: /responses endpoint (codex format) - with body params
-
-		// Case 118: OpenAI-Response to gpt-5-codex, reasoning.effort=high → high
-		{
-			name:        "118",
-			from:        "openai-response",
-			to:          "github-copilot",
-			model:       "gpt-5-codex",
-			inputJSON:   `{"model":"gpt-5-codex","input":[{"role":"user","content":"hi"}],"reasoning":{"effort":"high"}}`,
-			expectField: "reasoning.effort",
-			expectValue: "high",
-			expectErr:   false,
-		},
-		// Case 119: OpenAI-Response to gpt-5.2-codex, reasoning.effort=xhigh → xhigh
-		{
-			name:        "119",
-			from:        "openai-response",
-			to:          "github-copilot",
-			model:       "gpt-5.2-codex",
-			inputJSON:   `{"model":"gpt-5.2-codex","input":[{"role":"user","content":"hi"}],"reasoning":{"effort":"xhigh"}}`,
-			expectField: "reasoning.effort",
-			expectValue: "xhigh",
-			expectErr:   false,
-		},
-		// Case 120: OpenAI-Response to gpt-5.2-codex, reasoning.effort=none → none
-		{
-			name:        "120",
-			from:        "openai-response",
-			to:          "github-copilot",
-			model:       "gpt-5.2-codex",
-			inputJSON:   `{"model":"gpt-5.2-codex","input":[{"role":"user","content":"hi"}],"reasoning":{"effort":"none"}}`,
-			expectField: "reasoning.effort",
-			expectValue: "none",
-			expectErr:   false,
-		},
-		// Case 121: OpenAI-Response to gpt-5-codex, reasoning.effort=none → clamped to low (ZeroAllowed=false)
-		{
-			name:        "121",
-			from:        "openai-response",
-			to:          "github-copilot",
-			model:       "gpt-5-codex",
-			inputJSON:   `{"model":"gpt-5-codex","input":[{"role":"user","content":"hi"}],"reasoning":{"effort":"none"}}`,
-			expectField: "reasoning.effort",
-			expectValue: "low",
-			expectErr:   false,
-		},
-
 		// A legacy thinking_budget maps onto the level enum.
 		{
 			name:        "IN10",
@@ -3215,7 +3241,7 @@ func TestThinkingE2EClaudeAdaptive_Body(t *testing.T) {
 			model:       "claude-opus-4-6-model",
 			inputJSON:   `{"model":"claude-opus-4-6-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":32768}}}`,
 			expectField: "output_config.effort",
-			expectValue: "max",
+			expectValue: "high",
 			expectErr:   false,
 		},
 		{
@@ -3247,6 +3273,30 @@ func TestThinkingE2EClaudeAdaptive_Body(t *testing.T) {
 			expectField: "output_config.effort",
 			expectValue: "high",
 			expectErr:   false,
+		},
+		{
+			name:         "B15",
+			from:         "gemini",
+			to:           "claude",
+			model:        "claude-opus-4-6-model",
+			inputJSON:    `{"model":"claude-opus-4-6-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":128000}}}`,
+			expectField:  "output_config.effort",
+			expectValue:  "max",
+			expectField2: "thinking.type",
+			expectValue2: "adaptive",
+			expectAbsent: []string{"thinking.budget_tokens"},
+		},
+		{
+			name:         "B16",
+			from:         "gemini",
+			to:           "claude",
+			model:        "claude-adaptive-xhigh-model",
+			inputJSON:    `{"model":"claude-adaptive-xhigh-model","contents":[{"role":"user","parts":[{"text":"hi"}]}],"generationConfig":{"thinkingConfig":{"thinkingBudget":64000}}}`,
+			expectField:  "output_config.effort",
+			expectValue:  "xhigh",
+			expectField2: "thinking.type",
+			expectValue2: "adaptive",
+			expectAbsent: []string{"thinking.budget_tokens"},
 		},
 
 		// C subgroup: Claude adaptive + effort cross-protocol conversion
@@ -3536,6 +3586,15 @@ func getTestModels() []*registry.ModelInfo {
 			Thinking:    &registry.ThinkingSupport{Levels: []string{"low", "high"}, ZeroAllowed: false, DynamicAllowed: false},
 		},
 		{
+			ID:          "level-max-model",
+			Object:      "model",
+			Created:     1700000000,
+			OwnedBy:     "test",
+			Type:        "openai",
+			DisplayName: "Max Effort Model",
+			Thinking:    &registry.ThinkingSupport{Levels: []string{"high", "xhigh", "max"}},
+		},
+		{
 			ID:          "gemini-budget-model",
 			Object:      "model",
 			Created:     1700000000,
@@ -3595,6 +3654,15 @@ func getTestModels() []*registry.ModelInfo {
 			Thinking:            &registry.ThinkingSupport{Min: 1024, Max: 128000, ZeroAllowed: true, DynamicAllowed: false, Levels: []string{"low", "medium", "high"}},
 		},
 		{
+			ID:          "claude-adaptive-xhigh-model",
+			Object:      "model",
+			Created:     1700000000,
+			OwnedBy:     "test",
+			Type:        "claude",
+			DisplayName: "Claude Adaptive Xhigh Model",
+			Thinking:    &registry.ThinkingSupport{Levels: []string{"high", "xhigh"}},
+		},
+		{
 			ID:          "antigravity-budget-model",
 			Object:      "model",
 			Created:     1700000000,
@@ -3650,67 +3718,24 @@ func getTestModels() []*registry.ModelInfo {
 			Thinking:    nil,
 		},
 		{
-			ID:          "glm-test",
+			ID:          "user-defined-level-model",
 			Object:      "model",
 			Created:     1700000000,
 			OwnedBy:     "test",
-			Type:        "iflow",
-			DisplayName: "GLM Test Model",
-			Thinking:    &registry.ThinkingSupport{Levels: []string{"none", "auto", "minimal", "low", "medium", "high", "xhigh"}},
+			Type:        "openai",
+			DisplayName: "User Defined Level Model",
+			UserDefined: true,
+			Thinking:    &registry.ThinkingSupport{Levels: []string{"high", "xhigh"}},
 		},
 		{
-			ID:          "minimax-test",
+			ID:          "user-defined-budget-model",
 			Object:      "model",
 			Created:     1700000000,
 			OwnedBy:     "test",
-			Type:        "iflow",
-			DisplayName: "MiniMax Test Model",
-			Thinking:    &registry.ThinkingSupport{Levels: []string{"none", "auto", "minimal", "low", "medium", "high", "xhigh"}},
-		},
-		{
-			ID:          "gpt-5",
-			Object:      "model",
-			Created:     1700000000,
-			OwnedBy:     "github-copilot",
-			Type:        "github-copilot",
-			DisplayName: "GPT-5",
-			Thinking:    &registry.ThinkingSupport{Levels: []string{"low", "medium", "high"}, ZeroAllowed: false, DynamicAllowed: false},
-		},
-		{
-			ID:          "gpt-5.1",
-			Object:      "model",
-			Created:     1700000000,
-			OwnedBy:     "github-copilot",
-			Type:        "github-copilot",
-			DisplayName: "GPT-5.1",
-			Thinking:    &registry.ThinkingSupport{Levels: []string{"none", "low", "medium", "high"}, ZeroAllowed: true, DynamicAllowed: false},
-		},
-		{
-			ID:          "gpt-5.2",
-			Object:      "model",
-			Created:     1700000000,
-			OwnedBy:     "github-copilot",
-			Type:        "github-copilot",
-			DisplayName: "GPT-5.2",
-			Thinking:    &registry.ThinkingSupport{Levels: []string{"none", "low", "medium", "high", "xhigh"}, ZeroAllowed: true, DynamicAllowed: false},
-		},
-		{
-			ID:          "gpt-5-codex",
-			Object:      "model",
-			Created:     1700000000,
-			OwnedBy:     "github-copilot",
-			Type:        "github-copilot",
-			DisplayName: "GPT-5 Codex",
-			Thinking:    &registry.ThinkingSupport{Levels: []string{"low", "medium", "high"}, ZeroAllowed: false, DynamicAllowed: false},
-		},
-		{
-			ID:          "gpt-5.2-codex",
-			Object:      "model",
-			Created:     1700000000,
-			OwnedBy:     "github-copilot",
-			Type:        "github-copilot",
-			DisplayName: "GPT-5.2 Codex",
-			Thinking:    &registry.ThinkingSupport{Levels: []string{"none", "low", "medium", "high", "xhigh"}, ZeroAllowed: true, DynamicAllowed: false},
+			Type:        "gemini",
+			DisplayName: "User Defined Budget Model",
+			UserDefined: true,
+			Thinking:    &registry.ThinkingSupport{Min: 128, Max: 20000},
 		},
 	}
 }
@@ -3727,16 +3752,6 @@ func runThinkingTests(t *testing.T, cases []thinkingTestCase) {
 			translateTo := tc.to
 			applyTo := tc.to
 			switch applyTo {
-			case "iflow":
-				translateTo = "openai"
-			case "github-copilot":
-				if tc.from == "openai-response" {
-					translateTo = "codex"
-					applyTo = "codex"
-				} else {
-					translateTo = "openai"
-					applyTo = "openai"
-				}
 			case "kimi":
 				translateTo = "openai"
 			case "xai":
@@ -3751,7 +3766,12 @@ func runThinkingTests(t *testing.T, cases []thinkingTestCase) {
 				true,
 			)
 			if applyTo == "claude" {
-				body, _ = ojson.SetBytes(body, "max_tokens", 200000)
+				// Let the model's thinking range determine the budget in these tests.
+				doc := ojson.NewDoc(body)
+				if errSet := doc.Set("max_tokens", 200000); errSet != nil {
+					t.Fatalf("setting Claude max_tokens: %v", errSet)
+				}
+				body = doc.Bytes()
 			}
 
 			body, err := thinking.ApplyThinking(body, tc.model, tc.from, applyTo, applyTo)

@@ -31,6 +31,9 @@ import (
 type Service struct {
 	routingPublicationMu sync.Mutex
 	routingPublication   modelrouting.ActiveStateV2
+	// routingRestoreRefused is the persisted generation a restart could not
+	// activate; it stays the publication base until a publication replaces it.
+	routingRestoreRefused *modelrouting.ActiveIdentityV2
 	// cfg holds the current application configuration.
 	cfg *config.Config
 
@@ -131,8 +134,14 @@ type Service struct {
 	// installed on request handlers. Nil means the internal pluginHost is used.
 	pluginInterceptorHost handlers.PluginInterceptorHost
 
-	// shutdownOnce ensures shutdown is called only once.
+	// shutdownOnce ensures shutdown teardown runs only once.
 	shutdownOnce sync.Once
+
+	// shutdownRefreshWaiters counts concurrent Shutdown calls waiting for auto-refresh saves.
+	shutdownRefreshWaiters atomic.Int32
+
+	// shutdownCleanupStarted records whether one-time shutdown teardown has begun.
+	shutdownCleanupStarted atomic.Bool
 
 	// wsGateway manages websocket Gemini providers.
 	wsGateway *wsrelay.Manager

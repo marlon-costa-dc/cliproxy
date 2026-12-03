@@ -281,7 +281,7 @@ func bootstrapFactsForRoute(route registry.RegisteredRouteSnapshot, routeIndex i
 			displayName:            route.Model.DisplayName,
 			catalogRouteProviderID: route.RouteChannel,
 			catalogRouteModelID:    route.RuntimeModelID,
-			protocols:              route.RoutingProtocols(),
+			protocols:              coreauth.RouteProtocols(route),
 			selectionReason:        "route surfaced from its channel without catalog declaration",
 		}, nil
 	}
@@ -291,7 +291,7 @@ func bootstrapFactsForRoute(route registry.RegisteredRouteSnapshot, routeIndex i
 		variantID:              strings.TrimSpace(route.Model.VariantID),
 		catalogRouteProviderID: route.Model.CatalogRouteProviderID,
 		catalogRouteModelID:    route.Model.CatalogRouteModelID,
-		protocols:              route.RoutingProtocols(),
+		protocols:              coreauth.RouteProtocols(route),
 		selectionReason:        "route facts were discovered from the runtime registry",
 	}, nil
 }
