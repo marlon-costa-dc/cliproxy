@@ -31,6 +31,9 @@ import (
 type Service struct {
 	routingPublicationMu sync.Mutex
 	routingPublication   modelrouting.ActiveStateV2
+	// routingRestoreRefused is the persisted generation a restart could not
+	// activate; it stays the publication base until a publication replaces it.
+	routingRestoreRefused *modelrouting.ActiveIdentityV2
 	// cfg holds the current application configuration.
 	cfg *config.Config
 
