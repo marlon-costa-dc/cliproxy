@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/modelrouting"
+	log "github.com/sirupsen/logrus"
 )
 
 // RoutingPublisher is the runtime authority behind the residual management API.
@@ -78,15 +79,21 @@ func (s *Server) registerRoutingManagement(p RoutingPublisher) {
 		s.mgmt.SerializeRoutingPublication(func() {
 			receipt, err = p.PublishRouting(c.Request.Context(), body, expected)
 		})
+		// The refusal names its cause: a publisher cannot repair a rejection
+		// it is not told about.
+		refuse := func(status int, code string) {
+			log.Warnf("model-routing publication refused (%s): %v", code, err)
+			c.JSON(status, gin.H{"error": code, "detail": err.Error()})
+		}
 		switch {
 		case errors.Is(err, modelrouting.ErrCASConflict):
-			c.JSON(http.StatusPreconditionFailed, gin.H{"error": "cas_conflict"})
+			refuse(http.StatusPreconditionFailed, "cas_conflict")
 			return
 		case errors.Is(err, modelrouting.ErrInvalidPublication):
-			c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "invalid_publication"})
+			refuse(http.StatusUnprocessableEntity, "invalid_publication")
 			return
 		case err != nil:
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "publication_failed"})
+			refuse(http.StatusInternalServerError, "publication_failed")
 			return
 		}
 		etag, err := modelrouting.ActiveETag(receipt.Active)
