@@ -542,8 +542,9 @@ func TestBootstrapInventoryKeepsChannelProtocolsForUndeclaredRoutes(t *testing.T
 		protocols[model.Routes[0].RouteKey.RouteChannel] = model.Routes[0].Protocols
 	}
 	// An undeclared claude route serves its native protocol plus every request
-	// format the translators carry to claude; a declared route keeps its own.
-	if !slices.Equal(protocols["claude"], []string{"openai_chat", "openai_responses", "anthropic_messages"}) || !slices.Equal(protocols["opencode"], []string{"openai_chat"}) {
+	// format the translators carry to claude, unique and sorted as the
+	// inventory contract requires; a declared route keeps its own.
+	if !slices.Equal(protocols["claude"], []string{"anthropic_messages", "openai_chat", "openai_responses"}) || !slices.Equal(protocols["opencode"], []string{"openai_chat"}) {
 		t.Fatalf("undeclared route protocols = %v, want claude's translated and native protocols and opencode openai_chat", protocols)
 	}
 }
