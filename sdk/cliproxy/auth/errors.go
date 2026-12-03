@@ -58,6 +58,12 @@ const ErrorCodeCredentialQuota = "credential_quota"
 
 const credentialQuotaErrorCode = ErrorCodeCredentialQuota
 
+// OpenCode reports separate reset windows for free and subscription usage.
+const (
+	ErrorCodeOpenCodeSubscriptionLimit = "opencode_subscription_limit"
+	ErrorCodeOpenCodeFreeLimit         = "opencode_free_limit"
+)
+
 // ErrorCodeHomeExecutorPluginUnavailable identifies a local Home executor selection failure.
 const ErrorCodeHomeExecutorPluginUnavailable = "home_executor_plugin_unavailable"
 

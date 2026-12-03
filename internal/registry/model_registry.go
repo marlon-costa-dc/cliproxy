@@ -42,6 +42,8 @@ type ModelInfo struct {
 	// SupportsFast reports an advertised priority tier on retained provider models.
 	SupportsFast bool                  `json:"-"`
 	Pricing      *modelrouting.Pricing `json:"pricing,omitempty"`
+	// FreeTextQuota identifies a separate free text pool in the live gateway catalog.
+	FreeTextQuota bool `json:"-"`
 	// Routing facts are internal and declared by the model registration owner.
 	CatalogProviderID      string   `json:"-"`
 	CatalogModelID         string   `json:"-"`
@@ -1503,6 +1505,7 @@ func (r *ModelRegistry) ClientModelRoute(clientID string, modelIDs ...string) (m
 
 // ClientModelRouteInfo describes the source and alias of a registered route.
 type ClientModelRouteInfo struct {
+	FreeTextQuota    bool
 	ID               string
 	SourceModelID    string
 	MetadataModelID  string
@@ -1539,6 +1542,7 @@ func (r *ModelRegistry) LookupClientModelRoute(clientID string, modelIDs ...stri
 				MetadataModelID:  info.MetadataModelID,
 				OAuthAlias:       info.OAuthAlias,
 				OAuthAliasSource: info.OAuthAliasSource,
+				FreeTextQuota:    info.FreeTextQuota,
 			}
 		}
 	}

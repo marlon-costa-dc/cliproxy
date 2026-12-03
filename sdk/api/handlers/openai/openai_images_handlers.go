@@ -1446,7 +1446,7 @@ func (h *OpenAIAPIHandler) streamRoutedImages(c *gin.Context, imageReq []byte, i
 						writeImagesStreamErrorEvent(c, errMsg)
 						flusher.Flush()
 					} else {
-						h.WriteErrorResponse(c, errMsg)
+						h.WriteErrorResponse(c, sanitizeOpenAIErrorMessage(errMsg))
 					}
 					cliCancel(errMsg.Error)
 					return
@@ -1617,7 +1617,7 @@ func (h *OpenAIAPIHandler) streamOpenAICompatImages(c *gin.Context, compatReq []
 						writeImagesStreamErrorEvent(c, errMsg)
 						flusher.Flush()
 					} else {
-						h.WriteErrorResponse(c, errMsg)
+						h.WriteErrorResponse(c, sanitizeOpenAIErrorMessage(errMsg))
 					}
 					cliCancel(errMsg.Error)
 					return
@@ -2111,7 +2111,7 @@ func (h *OpenAIAPIHandler) streamImagesFromResponses(c *gin.Context, responsesRe
 						writeImagesStreamErrorEvent(c, errMsg)
 						flusher.Flush()
 					} else {
-						h.WriteErrorResponse(c, errMsg)
+						h.WriteErrorResponse(c, sanitizeOpenAIErrorMessage(errMsg))
 					}
 					cliCancel(errMsg.Error)
 					return

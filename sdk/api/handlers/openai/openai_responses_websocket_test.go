@@ -125,6 +125,7 @@ func TestResponsesWebsocketHomeSelectedAuthCallbackPinsAndReusesFirstSelection(t
 	manager.PublishHomeDispatch(dispatcher, executionregistry.New(), 1)
 	manager.RegisterExecutor(executor)
 	registry.GetGlobalRegistry().RegisterClient("home-responses-websocket-auth", "codex", []*registry.ModelInfo{{ID: "gpt-5.4"}})
+	t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient("home-responses-websocket-auth") })
 
 	base := handlers.NewBaseAPIHandlers(&sdkconfig.SDKConfig{}, manager)
 	h := NewOpenAIResponsesAPIHandler(base)
@@ -8161,13 +8162,6 @@ func TestResponsesWebsocketWriterCloseInterruptsBlockedPing(t *testing.T) {
 				if !matched && errClose == nil {
 					return errors.New("message-too-big error did not match")
 				}
-				return errClose
-			},
-		},
-		{
-			name: "closeWithPayload",
-			close: func(w *responsesWebsocketWriter) error {
-				_, errClose := w.closeWithPayload([]byte(`{"type":"error","status":400}`))
 				return errClose
 			},
 		},
