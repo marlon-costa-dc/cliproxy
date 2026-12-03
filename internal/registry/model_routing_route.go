@@ -71,18 +71,14 @@ func (route RegisteredRouteSnapshot) RoutingKey(index int) (modelrouting.RouteKe
 	return route.ModelRoutingKey(index)
 }
 
-// RoutingProtocols returns the wire protocols the route serves. A surfaced
-// claude channel route speaks Anthropic Messages even when its model declares
-// none, and a published projection may not carry empty protocols.
+// RoutingProtocols returns the wire protocols the route's model declares.
+// auth.RouteProtocols derives them from the channel's translators when the
+// model declares none.
 func (route RegisteredRouteSnapshot) RoutingProtocols() []string {
 	if route.Model == nil {
 		return nil
 	}
-	protocols := append(make([]string, 0, len(route.Model.Protocols)), route.Model.Protocols...)
-	if len(protocols) == 0 && route.RouteChannel == "claude" && route.CatalogDeclarationOf() == CatalogDeclarationNone {
-		protocols = []string{"anthropic_messages"}
-	}
-	return protocols
+	return append(make([]string, 0, len(route.Model.Protocols)), route.Model.Protocols...)
 }
 
 // ModelRoutingKey validates the registry-owned identity required by the model

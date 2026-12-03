@@ -234,7 +234,7 @@ func (m *Manager) validateModelRoutingRuntime(projection *modelrouting.Config, n
 					return fmt.Errorf("%s: registered route %d has no explicit quota domain", path, registeredIndex)
 				}
 				quotaSet[quotaDomain] = struct{}{}
-				protocols := snapshot.RoutingProtocols()
+				protocols := RouteProtocols(snapshot)
 				for _, protocol := range route.Protocols {
 					if !slices.Contains(protocols, protocol) {
 						return fmt.Errorf("%s.protocols: protocol is not executable by an included credential", path)
@@ -535,7 +535,7 @@ func (m *Manager) liveRoutingCandidate(selector, requestedModel string) (Routing
 		}
 		// The inventory omits a route that serves no wire protocol, so its
 		// selector is never a model-routing candidate either.
-		if len(registered.RoutingProtocols()) == 0 {
+		if len(RouteProtocols(registered)) == 0 {
 			return RoutingCandidate{}, true, routingContractError("route_not_selectable", "registered route serves no wire protocol", http.StatusServiceUnavailable)
 		}
 		info := registered.Model
@@ -545,7 +545,7 @@ func (m *Manager) liveRoutingCandidate(selector, requestedModel string) (Routing
 				Channel:           registered.RouteChannel,
 				RuntimeModelID:    registered.RuntimeModelID,
 				RouteSelector:     selector,
-				Protocols:         registered.RoutingProtocols(),
+				Protocols:         RouteProtocols(registered),
 				CatalogProviderID: key.ModelKey.CatalogProviderID,
 				CanonicalModelID:  key.ModelKey.CanonicalModelID,
 				bootstrap:         true,
@@ -559,7 +559,7 @@ func (m *Manager) liveRoutingCandidate(selector, requestedModel string) (Routing
 			candidate.CanonicalModelID != key.ModelKey.CanonicalModelID ||
 			catalogRouteProviderID != info.CatalogRouteProviderID ||
 			catalogRouteModelID != info.CatalogRouteModelID ||
-			!equalStrings(candidate.Protocols, registered.RoutingProtocols()) {
+			!equalStrings(candidate.Protocols, RouteProtocols(registered)) {
 			return RoutingCandidate{}, true, routingContractError("route_not_selectable", "registered routes conflict for the requested selector", http.StatusServiceUnavailable)
 		}
 
