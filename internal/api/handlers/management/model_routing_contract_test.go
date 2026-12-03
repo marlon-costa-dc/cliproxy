@@ -111,6 +111,34 @@ func TestProjectedInventoryFailsClosedForSuspendedCredential(t *testing.T) {
 	}
 }
 
+// A route suspended for quota is excluded by the publication validator, so
+// the inventory must never offer its credential as selectable.
+func TestProjectedInventoryReportsQuotaSuspensionAsExhaustedQuota(t *testing.T) {
+	for _, reason := range []string{"quota", "credential_quota"} {
+		t.Run(reason, func(t *testing.T) {
+			projection := managementRoutingProjection()
+			auth := &coreauth.Auth{
+				ID: "credential-a", Provider: "openai", Status: coreauth.StatusActive,
+				Attributes: map[string]string{"auth_kind": "oauth", "quota_domain": "quota-a"},
+				UpdatedAt:  time.Date(2026, 8, 27, 18, 45, 0, 0, time.UTC),
+			}
+			registered := []registry.RegisteredRouteSnapshot{{
+				ClientID: "credential-a", RouteChannel: "openai", RuntimeModelID: "gpt-5.4",
+				Model: &registry.ModelInfo{ID: "gpt-5.4"}, SuspensionReason: reason,
+			}}
+			models := projectedInventoryModels(projection, registered, map[string]*coreauth.Auth{"credential-a": auth}, time.Now())
+			if len(models) != 1 || len(models[0].Routes) != 1 || len(models[0].Routes[0].Credentials) != 1 {
+				t.Fatalf("inventory shape = %+v", models)
+			}
+			route := models[0].Routes[0]
+			credential := route.Credentials[0]
+			if route.Selectable || credential.Health.Selectable || credential.Quota.Status != "blocked" || credential.Suspension.Active {
+				t.Fatalf("quota-suspended route offered or misclassified: route=%+v credential=%+v", route, credential)
+			}
+		})
+	}
+}
+
 func TestProjectedInventoryQuotaCooldownEndsAtRecoveryInstant(t *testing.T) {
 	const credentialID = "credential-a"
 	const runtimeModelID = "gpt-5.4"
