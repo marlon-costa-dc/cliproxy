@@ -281,7 +281,7 @@ func bootstrapFactsForRoute(route registry.RegisteredRouteSnapshot, routeIndex i
 			displayName:            route.Model.DisplayName,
 			catalogRouteProviderID: route.RouteChannel,
 			catalogRouteModelID:    route.RuntimeModelID,
-			protocols:              route.RoutingProtocols(),
+			protocols:              coreauth.RouteProtocols(route),
 			selectionReason:        "route surfaced from its channel without catalog declaration",
 		}, nil
 	}
@@ -291,7 +291,7 @@ func bootstrapFactsForRoute(route registry.RegisteredRouteSnapshot, routeIndex i
 		variantID:              strings.TrimSpace(route.Model.VariantID),
 		catalogRouteProviderID: route.Model.CatalogRouteProviderID,
 		catalogRouteModelID:    route.Model.CatalogRouteModelID,
-		protocols:              route.RoutingProtocols(),
+		protocols:              coreauth.RouteProtocols(route),
 		selectionReason:        "route facts were discovered from the runtime registry",
 	}, nil
 }
@@ -305,7 +305,10 @@ func bootstrapInventoryModels(registered []registry.RegisteredRouteSnapshot, aut
 		}
 		auth := auths[registeredRoute.ClientID]
 		if auth == nil {
-			return nil, fmt.Errorf("registered route %d has no matching credential", routeIndex)
+			// Why: a stale or foreign registered route without a live credential
+			// is not a routing candidate; omit it instead of aborting the whole
+			// inventory on a known/expected condition.
+			continue
 		}
 		if domain := auth.RoutingQuotaDomain(); domain == "" || strings.TrimSpace(domain) != domain || domain == "unknown" {
 			// The credential is named by its hashed reference: the raw client id
