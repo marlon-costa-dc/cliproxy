@@ -30,8 +30,12 @@ func routingInventoryCredential(route registry.RegisteredRouteSnapshot, auth *co
 		report.CredentialRef.Kind = "oauth"
 	}
 	availability := coreauth.AvailabilityForModel(auth, route.RuntimeModelID, now)
-	suspended := route.SuspensionReason != "" && route.SuspensionReason != "quota" && route.SuspensionReason != "credential_quota"
-	report.Health.Selectable = !availability.Blocked && !suspended
+	quotaSuspended := route.SuspensionReason == "quota" || route.SuspensionReason == "credential_quota"
+	suspended := route.SuspensionReason != "" && !quotaSuspended
+	// The publication validator excludes every suspended route, quota ones
+	// included; a quota suspension is reported as exhausted quota, so the
+	// inventory never offers a credential the validator will refuse.
+	report.Health.Selectable = !availability.Blocked && route.SuspensionReason == ""
 	report.Health.Status = "blocked"
 	if report.Health.Selectable {
 		report.Health.Status = "healthy"
@@ -52,7 +56,7 @@ func routingInventoryCredential(route registry.RegisteredRouteSnapshot, auth *co
 		report.Suspension.Reason = &reason
 	}
 	report.Quota.Status = "available"
-	if availability.QuotaCooldown {
+	if availability.QuotaCooldown || quotaSuspended {
 		report.Quota.Status = "blocked"
 	}
 	if !availability.RecoverAt.IsZero() {

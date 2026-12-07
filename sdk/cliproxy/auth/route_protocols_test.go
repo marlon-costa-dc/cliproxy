@@ -26,6 +26,10 @@ func TestRouteProtocolsDeriveFromTheChannelTranslators(t *testing.T) {
 		if len(got) == 0 {
 			t.Fatalf("%s route without declared protocols serves none: it is dropped from routing", channel)
 		}
+		// The inventory consumer refuses protocols that are not unique and sorted.
+		if !slices.IsSorted(got) || len(slices.Compact(slices.Clone(got))) != len(got) {
+			t.Fatalf("%s route protocols are not unique and sorted: %v", channel, got)
+		}
 		if channel == "claude" && !slices.Contains(got, "anthropic_messages") {
 			t.Fatalf("claude route lost its native protocol: %v", got)
 		}

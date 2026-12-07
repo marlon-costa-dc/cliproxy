@@ -10,11 +10,25 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/buildinfo"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/modelrouting"
+	log "github.com/sirupsen/logrus"
 )
 
 func (s *Service) RoutingState() modelrouting.ActiveStateV2 {
 	s.routingPublicationMu.Lock()
 	defer s.routingPublicationMu.Unlock()
+	return s.routingPublication
+}
+
+// RoutingBase returns the generation a publication replaces: the active one,
+// or the persisted generation a restart refused to activate. The routing
+// resource serves this base, so its ETag is the CAS precondition a publisher
+// sends; the inventory keeps reporting only what is active.
+func (s *Service) RoutingBase() modelrouting.ActiveStateV2 {
+	s.routingPublicationMu.Lock()
+	defer s.routingPublicationMu.Unlock()
+	if s.routingPublication.Identity == nil && s.routingRestoreRefused != nil {
+		return *s.routingRestoreRefused
+	}
 	return s.routingPublication
 }
 
@@ -43,9 +57,16 @@ func (s *Service) initializeRoutingPublication(projection *modelrouting.Config) 
 	if err != nil {
 		return err
 	}
+	// A persisted generation was valid when published; the live credentials it
+	// names can stop being selectable afterwards (an expired token). Such a
+	// generation is not activated, but it remains the publication base, so the
+	// publisher that wrote it replaces it with one valid for the live set.
 	prepared, err := s.coreManager.PrepareModelRouting(projection)
 	if err != nil {
-		return fmt.Errorf("restore persisted model-routing generation: %w", err)
+		log.Errorf("persisted model-routing generation %d not activated; serving without a generation until the next publication: %v", projection.Generation, err)
+		refused := time.Now().UTC()
+		s.routingRestoreRefused = &modelrouting.ActiveStateV2{Identity: &identity, LoadedAt: &refused, Projection: projection}
+		return nil
 	}
 	if err := s.coreManager.ActivatePreparedModelRouting(prepared); err != nil {
 		return err
@@ -67,6 +88,9 @@ func (s *Service) PublishRouting(ctx context.Context, request []byte, expected *
 		return receipt, err
 	}
 	previous := s.routingPublication.Identity
+	if previous == nil && s.routingRestoreRefused != nil {
+		previous = s.routingRestoreRefused.Identity
+	}
 	// Reject disk changes to the routing resource made outside the publisher.
 	disk, err := config.ParseConfigBytes(host)
 	if err != nil {
@@ -103,6 +127,7 @@ func (s *Service) PublishRouting(ctx context.Context, request []byte, expected *
 	}
 	loaded := time.Now().UTC()
 	s.routingPublication = modelrouting.ActiveStateV2{Identity: &identity, LoadedAt: &loaded, Projection: projection}
+	s.routingRestoreRefused = nil
 	return modelrouting.ActivationReceiptV2{
 		PreviousActive: previous, Active: identity, LoadedAt: loaded,
 		RoutingSchema:    modelrouting.RoutingSchemaInfo{Version: modelrouting.SchemaVersion, Digest: modelrouting.SchemaDigest()},

@@ -23,8 +23,7 @@ var routeRequestFormats = []sdktranslator.Format{
 // routing candidate instead of being dropped from the inventory.
 func RouteProtocols(route registry.RegisteredRouteSnapshot) []string {
 	if declared := route.RoutingProtocols(); len(declared) > 0 {
-		slices.Sort(declared)
-		return slices.Compact(declared)
+		return declared
 	}
 	if route.Model == nil {
 		return nil
@@ -44,7 +43,8 @@ func RouteProtocols(route registry.RegisteredRouteSnapshot) []string {
 			protocols = append(protocols, protocol)
 		}
 	}
-	// Sort and deduplicate to satisfy the inventory contract.
+	// The inventory contract carries protocols unique and sorted, as the
+	// declared ones are; the derivation order is the formats' order.
 	slices.Sort(protocols)
 	return slices.Compact(protocols)
 }
