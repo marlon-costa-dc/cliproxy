@@ -305,7 +305,10 @@ func bootstrapInventoryModels(registered []registry.RegisteredRouteSnapshot, aut
 		}
 		auth := auths[registeredRoute.ClientID]
 		if auth == nil {
-			return nil, fmt.Errorf("registered route %d has no matching credential", routeIndex)
+			// Why: a stale or foreign registered route without a live credential
+			// is not a routing candidate; omit it instead of aborting the whole
+			// inventory on a known/expected condition.
+			continue
 		}
 		if domain := auth.RoutingQuotaDomain(); domain == "" || strings.TrimSpace(domain) != domain || domain == "unknown" {
 			// The credential is named by its hashed reference: the raw client id

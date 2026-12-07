@@ -28,6 +28,12 @@ func RouteProtocols(route registry.RegisteredRouteSnapshot) []string {
 	if route.Model == nil {
 		return nil
 	}
+	if route.RouteChannel == "devin" {
+		// The devin channel publishes a catalog of upstream source models; the
+		// source rows are catalog facts, not routing routes. Its aliases carry
+		// their declared protocols and are handled above.
+		return nil
+	}
 	target := sdktranslator.FromString(route.RouteChannel)
 	protocols := make([]string, 0, len(routeRequestFormats))
 	for _, source := range routeRequestFormats {
