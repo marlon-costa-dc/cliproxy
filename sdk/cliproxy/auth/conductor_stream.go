@@ -14,6 +14,7 @@ import (
 	"github.com/MoeForge/moego/json"
 	internalconfig "github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
+	coreusage "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
 )
 
 // ttftScope owns exactly one TTFT attempt with a single-winner decision
@@ -415,7 +416,7 @@ func (m *Manager) recordCanceledUpstreamCooldown(ctx context.Context, auth *Auth
 	action, okAction := matchRequestScopedErrorAction(auth, err, m.requestScopedErrorConfig(ctx))
 	result := Result{AuthID: auth.ID, Provider: provider, Model: resultModel, RouteModel: routeModel, Success: false, Error: resultErrorFromError(err), Options: opts, RetryAfter: retryAfter, AccessToken: authAccessTokenForRequest(ctx, auth, opts.Headers), CredentialVersion: auth.CredentialVersion, RegistrationEpoch: auth.RegistrationEpoch, ExecutionSeq: executionSeq}
 	result.CredentialScope = isCredentialScopedError(err)
-	applyRequestScopedActionToResult(action, okAction, &result)
+	applyRequestScopedActionToResult(err, action, okAction, &result)
 	m.recordExecutionResult(context.WithoutCancel(ctx), result, auth, ephemeral)
 }
 
@@ -432,6 +433,41 @@ func (m *Manager) wrapStreamResultWithCancel(ctx context.Context, auth *Auth, pr
 		var failed bool
 		var sawCompleted bool
 		var sawIncomplete bool
+<<<<<<< HEAD
+=======
+		var completionTracker streamCompletionTracker
+		var recordedSuccess bool
+		recordSuccess := func() {
+			if failed || recordedSuccess {
+				return
+			}
+			recordedSuccess = true
+			recordCtx := ctx
+			if recordCtx != nil && recordCtx.Err() != nil {
+				recordCtx = context.WithoutCancel(recordCtx)
+			}
+			m.recordExecutionResult(recordCtx, Result{AuthID: auth.ID, Provider: provider, Model: resultModel, RouteModel: routeModel, Success: true, CompletedResponse: sawCompleted && !sawIncomplete, Options: opts, AccessToken: accessToken, CredentialVersion: auth.CredentialVersion, RegistrationEpoch: auth.RegistrationEpoch, ExecutionSeq: executionSeq}, auth, ephemeralResult)
+		}
+		defer func() {
+			if failed || recordedSuccess || ctx == nil || (!sawCompleted && !sawIncomplete) {
+				return
+			}
+			if !errors.Is(ctx.Err(), context.Canceled) {
+				return
+			}
+			// Reconcile early post-terminal cancellation (when downstream acknowledged
+			// delivery with nil after response.completed or response.incomplete) so
+			// credential/Home execution accounting matches the normal EOF path while
+			// keeping CompletedResponse false for incomplete terminals.
+			if deliveryErr, tracked := coreusage.WaitStreamDelivery(ctx); tracked && deliveryErr == nil {
+				recordSuccess()
+			}
+		}()
+		defer close(out)
+		if cancelAttempt != nil {
+			defer cancelAttempt()
+		}
+>>>>>>> upstream/main
 		forward := true
 		var rewriter *StreamRewriter
 		if aliasResult.ForceMapping && strings.TrimSpace(aliasResult.OriginalAlias) != "" {
@@ -458,9 +494,18 @@ func (m *Manager) wrapStreamResultWithCancel(ctx context.Context, auth *Auth, pr
 				result := Result{AuthID: auth.ID, Provider: provider, Model: resultModel, RouteModel: routeModel, Success: false, Error: rerr, Options: opts, AccessToken: accessToken, CredentialVersion: auth.CredentialVersion, RegistrationEpoch: auth.RegistrationEpoch, ExecutionSeq: executionSeq}
 				result.RetryAfter = retryAfterFromError(chunk.Err)
 				result.CredentialScope = isCredentialScopedError(chunk.Err)
-				applyRequestScopedActionToResult(action, okAction, &result)
+				applyRequestScopedActionToResult(chunk.Err, action, okAction, &result)
 				m.recordExecutionResult(ctx, result, auth, ephemeralResult)
-				if okAction && !isRequestTerminatedError(chunk.Err) && !isRequestStopError(chunk.Err) && !isTOSViolationError(chunk.Err) {
+				poolProviders := routeProvidersFromContext(ctx)
+				if len(poolProviders) == 0 && strings.TrimSpace(provider) != "" {
+					poolProviders = []string{provider}
+				}
+				poolModel := routeModel
+				if strings.TrimSpace(poolModel) == "" {
+					poolModel = resultModel
+				}
+				chunk.Err = m.AnnotateMidStreamOverloadRetryAfter(ctx, poolProviders, poolModel, opts, auth.ID, chunk.Err)
+				if okAction && !isRequestTerminatedError(chunk.Err) && !isRequestStopError(chunk.Err) && !isAntigravityTerminalPolicyStopError(provider, chunk.Err) {
 					if isRequestScopedStop(action, okAction) {
 						chunk.Err = wrapRequestStopError(chunk.Err)
 					} else {
@@ -501,7 +546,7 @@ func (m *Manager) wrapStreamResultWithCancel(ctx context.Context, auth *Auth, pr
 			if len(chunk.Payload) == 0 {
 				return true
 			}
-			completedChunk, incompleteChunk := streamPayloadCompletionFlags(chunk.Payload)
+			completedChunk, incompleteChunk := completionTracker.Observe(chunk.Payload)
 			if completedChunk {
 				sawCompleted = true
 			}
@@ -579,6 +624,14 @@ func (m *Manager) wrapStreamResultWithCancel(ctx context.Context, auth *Auth, pr
 				return
 			}
 		}
+		if comp, incomp := completionTracker.Flush(); comp || incomp {
+			if comp {
+				sawCompleted = true
+			}
+			if incomp {
+				sawIncomplete = true
+			}
+		}
 		if forward {
 			tail := finishForceMappedStreamChunks(rewriter)
 			rewriter = nil
@@ -587,13 +640,103 @@ func (m *Manager) wrapStreamResultWithCancel(ctx context.Context, auth *Auth, pr
 				if !emit(tailChunk) {
 					return
 				}
+				if comp, incomp := completionTracker.Flush(); comp || incomp {
+					if comp {
+						sawCompleted = true
+					}
+					if incomp {
+						sawIncomplete = true
+					}
+				}
 			}
 		}
 		if !failed && (ctx == nil || ctx.Err() == nil) {
-			m.recordExecutionResult(ctx, Result{AuthID: auth.ID, Provider: provider, Model: resultModel, RouteModel: routeModel, Success: true, CompletedResponse: sawCompleted && !sawIncomplete, Options: opts, AccessToken: accessToken, CredentialVersion: auth.CredentialVersion, RegistrationEpoch: auth.RegistrationEpoch, ExecutionSeq: executionSeq}, auth, ephemeralResult)
+			recordSuccess()
 		}
 	}()
 	return &cliproxyexecutor.StreamResult{Headers: headers, Chunks: out}
+}
+
+// streamCompletionTracker buffers partial SSE/JSON lines across chunk boundaries
+// so completion and incomplete markers split across chunks are still recognized.
+type streamCompletionTracker struct {
+	lineBuf []byte
+}
+
+func (s *streamCompletionTracker) Observe(payload []byte) (completed, incomplete bool) {
+	if len(payload) == 0 {
+		return false, false
+	}
+	if len(s.lineBuf) == 0 && payload[len(payload)-1] == '\n' {
+		return streamPayloadCompletionFlags(payload)
+	}
+	s.lineBuf = append(s.lineBuf, payload...)
+	for {
+		idx := bytes.IndexByte(s.lineBuf, '\n')
+		if idx < 0 {
+			break
+		}
+		line := s.lineBuf[:idx+1]
+		s.lineBuf = s.lineBuf[idx+1:]
+		comp, incomp := streamPayloadCompletionFlags(line)
+		if comp {
+			completed = true
+		}
+		if incomp {
+			incomplete = true
+		}
+	}
+	if len(s.lineBuf) > 0 {
+		trimmed := bytes.TrimSpace(s.lineBuf)
+		data := trimmed
+		if bytes.HasPrefix(data, []byte("data:")) {
+			data = bytes.TrimSpace(bytes.TrimPrefix(data, []byte("data:")))
+		}
+		if len(data) >= 2 && data[0] == '{' && data[len(data)-1] == '}' && json.Valid(data) {
+			comp, incomp := jsonObjectCompletionFlags(data)
+			if comp {
+				completed = true
+			}
+			if incomp {
+				incomplete = true
+			}
+			s.lineBuf = nil
+			return completed, incomplete
+		}
+		const maxLineBuf = 1 << 20
+		if !mayBeCompletionLinePrefix(s.lineBuf) || len(s.lineBuf) > maxLineBuf {
+			s.lineBuf = nil
+		}
+	}
+	return completed, incomplete
+}
+
+func mayBeCompletionLinePrefix(buf []byte) bool {
+	trimmed := bytes.TrimSpace(buf)
+	if len(trimmed) == 0 {
+		return false
+	}
+	if trimmed[0] == '{' {
+		return true
+	}
+	const dataPrefix = "data:"
+	if len(trimmed) < len(dataPrefix) {
+		return bytes.HasPrefix([]byte(dataPrefix), trimmed)
+	}
+	if !bytes.HasPrefix(trimmed, []byte(dataPrefix)) {
+		return false
+	}
+	rest := bytes.TrimSpace(trimmed[len(dataPrefix):])
+	return len(rest) == 0 || rest[0] == '{'
+}
+
+func (s *streamCompletionTracker) Flush() (completed, incomplete bool) {
+	if len(s.lineBuf) == 0 {
+		return false, false
+	}
+	rem := s.lineBuf
+	s.lineBuf = nil
+	return streamPayloadCompletionFlags(rem)
 }
 
 func streamPayloadCompletionFlags(payload []byte) (completed, incomplete bool) {
@@ -880,6 +1023,10 @@ func isCompletedExecutionPayload(payload []byte) bool {
 }
 
 func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor ProviderExecutor, auth *Auth, provider string, req cliproxyexecutor.Request, opts cliproxyexecutor.Options, routeModel, executionModel string, execModels []string, pooled bool, aliasResult OAuthModelAliasResult, routing *apiKeyModelRoutingSnapshot, allowRetry bool, ephemeralResult bool) (*cliproxyexecutor.StreamResult, error) {
+	return m.executeStreamWithModelPoolAndAttemptHook(ctx, executor, auth, provider, req, opts, routeModel, executionModel, execModels, pooled, aliasResult, routing, allowRetry, ephemeralResult, nil)
+}
+
+func (m *Manager) executeStreamWithModelPoolAndAttemptHook(ctx context.Context, executor ProviderExecutor, auth *Auth, provider string, req cliproxyexecutor.Request, opts cliproxyexecutor.Options, routeModel, executionModel string, execModels []string, pooled bool, aliasResult OAuthModelAliasResult, routing *apiKeyModelRoutingSnapshot, allowRetry bool, ephemeralResult bool, onUpstreamAttempt func(*Auth)) (*cliproxyexecutor.StreamResult, error) {
 	if executor == nil {
 		return nil, &Error{Code: "executor_not_found", Message: "executor not registered"}
 	}
@@ -908,7 +1055,8 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 		execOpts.Metadata = ensureCanonicalSessionMetadata(execOpts.Metadata, execOpts.Headers, payload)
 		var errIntercept error
 		execReq, execOpts, errIntercept = prepareRequestAfterAuth(execCtx, executor, auth, provider, execReq, execOpts, requestedModelAliasFromOptions(execOpts, routeModel))
-		if errIntercept != nil {
+		var routeErr *requestRouteError
+		if errIntercept != nil && !errors.As(errIntercept, &routeErr) {
 			if isCredentialTerminatedError(errIntercept) {
 				if auth != nil {
 					recordRequestRefusedAuth(execCtx, auth.ID)
@@ -985,10 +1133,14 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 			}
 		}
 
+		if onUpstreamAttempt != nil {
+			onUpstreamAttempt(auth)
+		}
 		var preRefreshStreamErr error
 		activeAuth.Store(auth)
 		attemptCtx := startAttempt(execCtx)
 		startStream := time.Now()
+<<<<<<< HEAD
 		if errCredential := m.checkRoutingExecutionCredential(execOpts, auth); errCredential != nil {
 			cancelCurrentAttempt()
 			return nil, errCredential
@@ -1005,6 +1157,12 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 			} else {
 				streamResult = releaseRateLimitsWhenStreamEnds(ctx, streamResult, releaseRateLimits)
 			}
+=======
+		var streamResult *cliproxyexecutor.StreamResult
+		errStream := errIntercept
+		if errStream == nil {
+			streamResult, errStream = executor.ExecuteStream(attemptCtx, auth, execReq, execOpts)
+>>>>>>> upstream/main
 		}
 		syncActiveAuth()
 		errStream = markUpstreamExecutionAttemptFromContext(attemptCtx, errStream)
@@ -1018,9 +1176,13 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 				m.recordCanceledUpstreamCooldown(execCtx, auth, provider, resultModel, routeModel, execOpts, errStream, ephemeralResult, executionSeq)
 				return nil, errCtx
 			}
-			if allowRetry && !ephemeralResult {
+			lockAntigravityRequestAfterUnauthorized(execCtx, provider, errStream)
+			if allowRetry && !ephemeralResult && errIntercept == nil {
 				alreadyTried := didRefreshOnUnauthorized
-				refreshed, okRefresh := m.tryRefreshAfterUnauthorized(newUpstreamAttemptContext(execCtx), auth, errStream, alreadyTried, execOpts.Headers)
+				refreshed, okRefresh, errRefresh := m.refreshAfterUnauthorizedForRequest(newUpstreamAttemptContext(execCtx), auth, errStream, alreadyTried, execOpts.Headers)
+				if errRefresh != nil {
+					return nil, errRefresh
+				}
 				if okRefresh {
 					preRefreshStreamErr = errStream
 					auth = refreshed
@@ -1076,10 +1238,10 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 			if isCredentialScopedError(errStream) {
 				result.CredentialScope = true
 			}
-			applyRequestScopedActionToResult(action, okAction, &result)
+			applyRequestScopedActionToResult(errStream, action, okAction, &result)
 			m.recordExecutionResult(execCtx, result, auth, ephemeralResult)
 			errStream = annotateTrustedRetryAfterByHint(errStream)
-			if okAction && !isRequestStopError(errStream) && !isTOSViolationError(errStream) && !isRequestScopedStop(action, okAction) {
+			if okAction && !isRequestStopError(errStream) && !isAntigravityTerminalPolicyStopError(provider, errStream) && !isRequestScopedStop(action, okAction) {
 				errStream = wrapRequestScopedContinueError(errStream)
 			}
 			if hasUpstreamExecutionAttempt(errStream) {
@@ -1090,11 +1252,8 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 			if isRequestStopError(errStream) {
 				return nil, errStream
 			}
-			if isTOSViolationError(errStream) {
-				if isRequestScopedStop(action, okAction) {
-					return nil, wrapRequestStopError(errStream)
-				}
-				return nil, errStream
+			if isAntigravityTerminalPolicyStopError(provider, errStream) {
+				return nil, wrapRequestStopError(errStream)
 			}
 			if okAction {
 				if isRequestScopedStop(action, okAction) {
@@ -1104,16 +1263,16 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 					return nil, errStream
 				}
 				lastErr = errStream
-				if result.CredentialScope {
+				if result.CredentialScope || isAntigravityRetryDelayCeilingExceeded(provider, result.RetryAfter) {
 					return nil, preferredExecutionAttemptError(errStream, upstreamErr)
 				}
 				continue
 			}
-			if isTerminalRequestStopError(errStream) || isRequestInvalidError(errStream) || cliproxyexecutor.IsUpstreamWebsocketTurnError(errStream) {
+			if isTerminalRequestStopErrorForProvider(provider, errStream) || (!isCredentialScopedError(errStream) && isRequestInvalidError(errStream)) || cliproxyexecutor.IsUpstreamWebsocketTurnError(errStream) {
 				return nil, errStream
 			}
 			lastErr = errStream
-			if result.CredentialScope {
+			if result.CredentialScope || isAntigravityRetryDelayCeilingExceeded(provider, result.RetryAfter) {
 				return nil, preferredExecutionAttemptError(errStream, upstreamErr)
 			}
 			continue
@@ -1133,11 +1292,18 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 				m.recordCanceledUpstreamCooldown(execCtx, auth, provider, resultModel, routeModel, execOpts, bootstrapErr, ephemeralResult, executionSeq)
 				return nil, errCtx
 			}
+<<<<<<< HEAD
 			bootstrapErr = checkTTFTErr(bootstrapErr)
+=======
+			lockAntigravityRequestAfterUnauthorized(execCtx, provider, bootstrapErr)
+>>>>>>> upstream/main
 			if allowRetry && !ephemeralResult {
 				scope.stop()
 				alreadyTried := didRefreshOnUnauthorized
-				refreshed, okRefresh := m.tryRefreshAfterUnauthorized(newUpstreamAttemptContext(execCtx), auth, bootstrapErr, alreadyTried, execOpts.Headers)
+				refreshed, okRefresh, errRefresh := m.refreshAfterUnauthorizedForRequest(newUpstreamAttemptContext(execCtx), auth, bootstrapErr, alreadyTried, execOpts.Headers)
+				if errRefresh != nil {
+					return nil, errRefresh
+				}
 				if okRefresh {
 					preRefreshBootstrapErr = bootstrapErr
 					preRefreshBootstrapHeaders = streamResult.Headers
@@ -1223,7 +1389,7 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 				if isCredentialScopedError(bootstrapErr) {
 					result.CredentialScope = true
 				}
-				applyRequestScopedActionToResult(action, okAction, &result)
+				applyRequestScopedActionToResult(bootstrapErr, action, okAction, &result)
 				m.recordExecutionResult(execCtx, result, auth, ephemeralResult)
 				bootstrapErr = annotateTrustedRetryAfterByHint(bootstrapErr)
 				if isRequestStopError(bootstrapErr) {
@@ -1231,13 +1397,10 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 					syncPreferredUpstreamError(&upstreamErr, headerErr)
 					return nil, headerErr
 				}
-				if isTOSViolationError(bootstrapErr) {
+				if isAntigravityTerminalPolicyStopError(provider, bootstrapErr) {
 					headerErr := newStreamHeaderError(bootstrapErr, streamResult.Headers)
 					syncPreferredUpstreamError(&upstreamErr, headerErr)
-					if isRequestScopedStop(action, okAction) {
-						return nil, wrapRequestStopError(headerErr)
-					}
-					return nil, headerErr
+					return nil, wrapRequestStopError(headerErr)
 				}
 				if isRequestScopedStop(action, okAction) {
 					headerErr := newStreamHeaderError(bootstrapErr, streamResult.Headers)
@@ -1251,23 +1414,28 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 					return nil, bootstrapErr
 				}
 				lastErr = bootstrapErr
-				if result.CredentialScope {
+				if result.CredentialScope || isAntigravityRetryDelayCeilingExceeded(provider, result.RetryAfter) {
 					currentErr := bootstrapErr
 					return nil, preferredExecutionAttemptError(currentErr, upstreamErr)
 				}
 				continue
 			}
-			if isTerminalRequestStopError(bootstrapErr) || isTOSViolationError(bootstrapErr) || isRequestInvalidError(bootstrapErr) || cliproxyexecutor.IsUpstreamWebsocketTurnError(bootstrapErr) {
+			if isTerminalRequestStopErrorForProvider(provider, bootstrapErr) || isTOSViolationErrorForProvider(provider, bootstrapErr) || (!isCredentialScopedError(bootstrapErr) && isRequestInvalidError(bootstrapErr)) || cliproxyexecutor.IsUpstreamWebsocketTurnError(bootstrapErr) {
 				rerr := resultErrorFromError(bootstrapErr)
 				result := Result{AuthID: auth.ID, Provider: provider, Model: resultModel, RouteModel: routeModel, Success: false, Error: rerr, Options: execOpts, AccessToken: accessToken, CredentialVersion: auth.CredentialVersion, RegistrationEpoch: auth.RegistrationEpoch, ExecutionSeq: executionSeq}
 				result.RetryAfter = retryAfterFromError(bootstrapErr)
 				if isCredentialScopedError(bootstrapErr) {
 					result.CredentialScope = true
 				}
+				applyRequestScopedActionToResult(bootstrapErr, "", false, &result)
 				m.recordExecutionResult(execCtx, result, auth, ephemeralResult)
 				bootstrapErr = annotateTrustedRetryAfterByHint(bootstrapErr)
 				syncPreferredUpstreamError(&upstreamErr, bootstrapErr)
-				return nil, newStreamHeaderError(bootstrapErr, streamResult.Headers)
+				headerErr := newStreamHeaderError(bootstrapErr, streamResult.Headers)
+				if isAntigravityTerminalPolicyStopError(provider, bootstrapErr) && !isRequestStopError(bootstrapErr) {
+					return nil, wrapRequestStopError(headerErr)
+				}
+				return nil, headerErr
 			}
 			if idx < len(execModels)-1 {
 				rerr := resultErrorFromError(bootstrapErr)
@@ -1281,7 +1449,7 @@ func (m *Manager) executeStreamWithModelPool(ctx context.Context, executor Provi
 				bootstrapErr = newStreamBootstrapError(bootstrapErr, streamResult.Headers)
 				syncPreferredUpstreamError(&upstreamErr, bootstrapErr)
 				lastErr = bootstrapErr
-				if result.CredentialScope {
+				if result.CredentialScope || isAntigravityRetryDelayCeilingExceeded(provider, result.RetryAfter) {
 					currentErr := bootstrapErr
 					return nil, preferredExecutionAttemptError(currentErr, upstreamErr)
 				}
