@@ -1,0 +1,202 @@
+CLIProxyAPI Version: dev, Commit: none, BuiltAt: unknown
+[2026-12-07 00:13:56] [--------] [info ] [main.go:727] CLIProxyAPI Version: dev, Commit: none, BuiltAt: unknown
+[2026-12-07 00:13:56] [--------] [info ] [refresh_manager.go:211] kiro: system prompt injection disabled (default) — system prompts will be dropped
+[2026-12-07 00:13:56] [--------] [info ] [refresh_manager.go:228] kiro: truncation detector disabled (default)
+[2026-12-07 00:13:56] [--------] [info ] [refresh_manager.go:246] kiro: inline <thinking> tag extraction disabled (default)
+[2026-12-07 00:13:56] [--------] [info ] [refresh_manager.go:76] refresh manager: initialized with base directory /home/marlonsc/.cli-proxy-api
+[2026-12-07 00:13:56] [--------] [info ] [refresh_manager.go:99] refresh manager: background refresh started
+[2026-12-07 00:13:56] [--------] [info ] [antigravity_version.go:124] periodic antigravity version refresh started (interval=3h0m0s)
+[2026-12-07 00:13:56] [--------] [info ] [refresh_manager.go:211] kiro: system prompt injection disabled (default) — system prompts will be dropped
+[2026-12-07 00:13:56] [--------] [info ] [refresh_manager.go:228] kiro: truncation detector disabled (default)
+[2026-12-07 00:13:56] [--------] [info ] [refresh_manager.go:246] kiro: inline <thinking> tag extraction disabled (default)
+[2026-12-07 00:13:56] [--------] [info ] [service_lifecycle.go:110] core auth auto-refresh started (interval=15m0s)
+[2026-12-07 00:13:56] [--------] [info ] [server_management.go:22] management routes registered after secret key configuration
+API server started successfully on: :8317
+server clients and configuration updated: 4 clients (3 auth entries + 0 Gemini API keys + 0 Interactions API keys + 0 Claude API keys + 0 Codex keys + 0 xAI keys + 0 Meta API keys + 0 Vertex-compat + 1 OpenAI-compat)
+[2026-12-07 00:13:56] [--------] [info ] [clients.go:224] full client load complete - 4 clients (3 auth files + 0 Gemini API keys + 0 Vertex API keys + 0 Claude API keys + 0 Codex keys + 0 xAI keys + 0 Meta API keys + 1 OpenAI-compat)
+[2026-12-07 00:13:56] [--------] [info ] [service_lifecycle.go:251] file watcher started for config and auth directory changes
+[2026-12-07 00:13:56] [--------] [warn ] [service_executors.go:614] model registration for auth claude-f5f130e5-marlon.costa@datacosmos.com.br.json was superseded during computation; discarded the stale publication instead of overwriting the latest auth state provider=claude auth_id="claude-f5f130e5-marlon.costa@datacosmos.com.br.json"
+[2026-12-07 00:13:56] [2b5d3303] [warn ] [gin_logger.go:112] 400 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:13:56] [--------] [warn ] [updater.go:254] failed to fetch latest management release information error=fetch release: unexpected status 403: {"message":"API rate limit exceeded for 189.6.8.153. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)","documentation_url":"https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting"}
+[2026-12-07 00:13:56] [--------] [warn ] [model_updater.go:253] models catalog: qoder section is empty, continuing without those model definitions
+[2026-12-07 00:13:56] [--------] [warn ] [model_updater.go:253] models catalog: qoder section is empty, continuing without those model definitions
+[2026-12-07 00:13:56] [--------] [info ] [antigravity_version.go:163] fetched latest antigravity version version=2.38.0
+[2026-12-07 00:13:56] [--------] [info ] [xai_version.go:108] updated Grok CLI client version from npm version=1.0.104
+[2026-12-07 00:13:56] [--------] [info ] [xai_version.go:79] periodic Grok CLI version refresh started (interval=3h0m0s)
+[2026-12-07 00:13:56] [--------] [info ] [gin_logger.go:114] 200 |          71ms |             ::1 | GET     "/v8/management/observability/usage/api-keys"
+[2026-12-07 00:13:57] [09f1dfba] [warn ] [gin_logger.go:112] 400 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:00] [780180bd] [warn ] [gin_logger.go:112] 400 |           2ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:02] [--------] [info ] [gin_logger.go:114] 200 |           1ms |             ::1 | GET     "/v8/management/config"
+[2026-12-07 00:14:04] [--------] [info ] [gin_logger.go:114] 200 |            0s |             ::1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:14:07] [8df6da05] [warn ] [gin_logger.go:112] 400 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:12] [--------] [info ] [gin_logger.go:114] 200 |           3ms |       127.0.0.1 | GET     "/v8/management/config/api-keys/openai-compatibility"
+[2026-12-07 00:14:12] [--------] [info ] [gin_logger.go:114] 200 |           1ms |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:14:12] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:14:12] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:14:16] [--------] [info ] [claude_ratelimit.go:360] parsed Anthropic rate limit reset headers
+[2026-12-07 00:14:16] [f6a0c33a] [warn ] [conductor_execution.go:3791] 429 |         521ms | upstream execution failed: provider=claude model=claude-fable-5 auth=provider=claude auth_file=claude-4994a122-marlonsc@gmail.com.json err={"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account's rate limit. Please try again later."},"request_id":"req_011Chmdti8rSjZr1H7U6dwRr"}
+[2026-12-07 00:14:16] [f6a0c33a] [warn ] [gin_logger.go:112] 429 |         523ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [8e88b143] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [e9e50b0d] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [2b1d0b7e] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [b8583ecf] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [d1620cb2] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [27f4968b] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [457c80b9] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [9c41093f] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [033992c9] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [d4e99506] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [f5315763] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [15c74c0d] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [ceee05c0] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [f8b98f4d] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [6527f022] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [e16326f1] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [10481edd] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [a1a4bf3d] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [4474f659] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [1ae73e6c] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [2559a788] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [169f3901] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [05787a22] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [cb5d8269] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [9ac17ca0] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [b9fded6c] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [17def520] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [7ea0136e] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [0a2bfd14] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [2570cf29] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [8fcb0657] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [dbc71c3f] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [7b1fd43e] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [3e9396b7] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [730ddd4a] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [6ab5f415] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [ff72a436] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [25ae976a] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:16] [6a466e8f] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:14:16] [82c297e9] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:14:16] [203f27a2] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:14:17] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:14:18] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:14:18] [--------] [info ] [gin_logger.go:114] 200 |           8ms |       127.0.0.1 | PUT     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:14:18] [--------] [info ] [gin_logger.go:114] 200 |           1ms |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:14:18] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:14:19] [--------] [info ] [config_reload.go:76] config file changed, reloading: config.yaml
+[2026-12-07 00:14:19] [--------] [info ] [config_reload.go:142] config changes detected:
+[2026-12-07 00:14:19] [--------] [info ] [config_reload.go:144]   codex.live-media-relay.ice-servers: updated (0 -> 0 entries, credentials redacted)
+[2026-12-07 00:14:19] [--------] [info ] [config_reload.go:144]   payload.default: updated (0 -> 0 rules)
+[2026-12-07 00:14:19] [--------] [info ] [config_reload.go:144]   payload.default-raw: updated (0 -> 0 rules)
+[2026-12-07 00:14:19] [--------] [info ] [config_reload.go:144]   payload.override: updated (0 -> 0 rules)
+[2026-12-07 00:14:19] [--------] [info ] [config_reload.go:144]   payload.override-raw: updated (0 -> 0 rules)
+[2026-12-07 00:14:19] [--------] [info ] [config_reload.go:144]   payload.replace: updated (0 -> 0 rules)
+[2026-12-07 00:14:19] [--------] [info ] [config_reload.go:144]   payload.filter: updated (0 -> 0 rules)
+[2026-12-07 00:14:19] [--------] [info ] [config_reload.go:158] config successfully reloaded, triggering client reload
+server clients and configuration updated: 4 clients (3 auth entries + 0 Gemini API keys + 0 Interactions API keys + 0 Claude API keys + 0 Codex keys + 0 xAI keys + 0 Meta API keys + 0 Vertex-compat + 1 OpenAI-compat)
+[2026-12-07 00:14:19] [--------] [info ] [clients.go:224] full client load complete - 4 clients (3 auth files + 0 Gemini API keys + 0 Vertex API keys + 0 Claude API keys + 0 Codex keys + 0 xAI keys + 0 Meta API keys + 1 OpenAI-compat)
+[2026-12-07 00:16:26] [--------] [info ] [gin_logger.go:114] 200 |          41ms |       127.0.0.1 | GET     "/v8/management/config/api-keys/openai-compatibility"
+[2026-12-07 00:16:26] [--------] [info ] [gin_logger.go:114] 200 |           2ms |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:16:26] [--------] [info ] [gin_logger.go:114] 200 |           2ms |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:16:26] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:16:31] [--------] [info ] [claude_ratelimit.go:360] parsed Anthropic rate limit reset headers
+[2026-12-07 00:16:31] [5c63280a] [warn ] [conductor_execution.go:3791] 429 |         562ms | upstream execution failed: provider=claude model=claude-fable-5 auth=provider=claude auth_file=claude-f5f130e5-marlon.costa@datacosmos.com.br.json err={"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account's rate limit. Please try again later."},"request_id":"req_011Chme4chTwaHvbadQzSZ3x"}
+[2026-12-07 00:16:31] [5c63280a] [warn ] [gin_logger.go:112] 429 |         597ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [16a636ad] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [4cc03c4d] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [86fe0283] [error] [gin_logger.go:110] 503 |           2ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [d876367c] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [188dfb0f] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [a4a39eb9] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [b6cfe64f] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [0d378c8e] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [c3f14e76] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [5824c92a] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [b7062163] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [9414eda1] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [af5366eb] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [8d25eb95] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [ceab8884] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [bc57de01] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [535a68a5] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [717b7907] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [eeb05df9] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [06c5fc49] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [ed7cb531] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [c62c8c0e] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [47a11c09] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [6a61dda1] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [dd9245e8] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [979422d3] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [b6babcbc] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [8d4badd0] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [0a1abd49] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [91eee4de] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [0df7303a] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [e1594cbf] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [132b064f] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [23222281] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [542bcff7] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [557b405b] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [595c3228] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [050f6c4f] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [27d32ea8] [error] [gin_logger.go:110] 503 |           1ms |       127.0.0.1 | POST    "/v1/messages"
+[2026-12-07 00:16:31] [a61d6381] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/chat/completions"
+[2026-12-07 00:16:31] [c95c841b] [error] [gin_logger.go:110] 503 |            0s |       127.0.0.1 | POST    "/v1/responses"
+[2026-12-07 00:16:31] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:16:33] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:16:33] [--------] [info ] [gin_logger.go:114] 200 |          15ms |       127.0.0.1 | PUT     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:16:33] [--------] [info ] [gin_logger.go:114] 200 |           2ms |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:16:33] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:16:33] [--------] [info ] [config_reload.go:76] config file changed, reloading: config.yaml
+[2026-12-07 00:16:33] [--------] [info ] [config_reload.go:142] config changes detected:
+[2026-12-07 00:16:33] [--------] [info ] [config_reload.go:144]   codex.live-media-relay.ice-servers: updated (0 -> 0 entries, credentials redacted)
+[2026-12-07 00:16:33] [--------] [info ] [config_reload.go:144]   payload.default: updated (0 -> 0 rules)
+[2026-12-07 00:16:33] [--------] [info ] [config_reload.go:144]   payload.default-raw: updated (0 -> 0 rules)
+[2026-12-07 00:16:33] [--------] [info ] [config_reload.go:144]   payload.override: updated (0 -> 0 rules)
+[2026-12-07 00:16:33] [--------] [info ] [config_reload.go:144]   payload.override-raw: updated (0 -> 0 rules)
+[2026-12-07 00:16:33] [--------] [info ] [config_reload.go:144]   payload.replace: updated (0 -> 0 rules)
+[2026-12-07 00:16:33] [--------] [info ] [config_reload.go:144]   payload.filter: updated (0 -> 0 rules)
+[2026-12-07 00:16:33] [--------] [info ] [config_reload.go:158] config successfully reloaded, triggering client reload
+server clients and configuration updated: 4 clients (3 auth entries + 0 Gemini API keys + 0 Interactions API keys + 0 Claude API keys + 0 Codex keys + 0 xAI keys + 0 Meta API keys + 0 Vertex-compat + 1 OpenAI-compat)
+[2026-12-07 00:16:33] [--------] [info ] [clients.go:224] full client load complete - 4 clients (3 auth files + 0 Gemini API keys + 0 Vertex API keys + 0 Claude API keys + 0 Codex keys + 0 xAI keys + 0 Meta API keys + 1 OpenAI-compat)
+[2026-12-07 00:17:56] [--------] [info ] [gin_logger.go:114] 200 |          56ms |             ::1 | GET     "/v8/management/observability/usage/api-keys"
+[2026-12-07 00:18:45] [--------] [info ] [gin_logger.go:114] 200 |          31ms |       127.0.0.1 | GET     "/v8/management/config/api-keys/openai-compatibility"
+[2026-12-07 00:18:45] [--------] [info ] [gin_logger.go:114] 200 |           3ms |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:18:45] [--------] [info ] [gin_logger.go:114] 200 |           2ms |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:18:45] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:18:48] [--------] [info ] [gin_logger.go:114] 200 |           2ms |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:18:51] [--------] [info ] [gin_logger.go:114] 200 |           1ms |       127.0.0.1 | GET     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:18:51] [--------] [info ] [gin_logger.go:114] 200 |          22ms |       127.0.0.1 | PUT     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:18:51] [--------] [info ] [gin_logger.go:114] 200 |           2ms |       127.0.0.1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:18:51] [--------] [info ] [gin_logger.go:114] 200 |            0s |       127.0.0.1 | GET     "/v8dc/management/routing/config.yaml"
+[2026-12-07 00:18:51] [--------] [info ] [config_reload.go:76] config file changed, reloading: config.yaml
+[2026-12-07 00:18:51] [--------] [info ] [config_reload.go:142] config changes detected:
+[2026-12-07 00:18:51] [--------] [info ] [config_reload.go:144]   codex.live-media-relay.ice-servers: updated (0 -> 0 entries, credentials redacted)
+[2026-12-07 00:18:51] [--------] [info ] [config_reload.go:144]   payload.default: updated (0 -> 0 rules)
+[2026-12-07 00:18:51] [--------] [info ] [config_reload.go:144]   payload.default-raw: updated (0 -> 0 rules)
+[2026-12-07 00:18:51] [--------] [info ] [config_reload.go:144]   payload.override: updated (0 -> 0 rules)
+[2026-12-07 00:18:51] [--------] [info ] [config_reload.go:144]   payload.override-raw: updated (0 -> 0 rules)
+[2026-12-07 00:18:51] [--------] [info ] [config_reload.go:144]   payload.replace: updated (0 -> 0 rules)
+[2026-12-07 00:18:51] [--------] [info ] [config_reload.go:144]   payload.filter: updated (0 -> 0 rules)
+[2026-12-07 00:18:51] [--------] [info ] [config_reload.go:158] config successfully reloaded, triggering client reload
+server clients and configuration updated: 4 clients (3 auth entries + 0 Gemini API keys + 0 Interactions API keys + 0 Claude API keys + 0 Codex keys + 0 xAI keys + 0 Meta API keys + 0 Vertex-compat + 1 OpenAI-compat)
+[2026-12-07 00:18:51] [--------] [info ] [clients.go:224] full client load complete - 4 clients (3 auth files + 0 Gemini API keys + 0 Vertex API keys + 0 Claude API keys + 0 Codex keys + 0 xAI keys + 0 Meta API keys + 1 OpenAI-compat)
+[2026-12-07 00:21:56] [--------] [info ] [gin_logger.go:114] 200 |           9ms |             ::1 | GET     "/v8/management/observability/usage/api-keys"
+[2026-12-07 00:23:41] [3cc48a21] [info ] [gin_logger.go:114] 200 |           8ms |       127.0.0.1 | GET     "/v1/models"
+[2026-12-07 00:24:05] [--------] [info ] [gin_logger.go:114] 200 |           5ms |             ::1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:24:09] [--------] [info ] [gin_logger.go:114] 200 |          17ms |             ::1 | GET     "/v8/management/config"
+[2026-12-07 00:24:13] [--------] [info ] [gin_logger.go:114] 200 |           6ms |             ::1 | GET     "/v8/management/config"
+[2026-12-07 00:25:20] [--------] [info ] [gin_logger.go:114] 200 |         737ms |             ::1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:25:56] [--------] [info ] [gin_logger.go:114] 200 |          56ms |             ::1 | GET     "/v8/management/observability/usage/api-keys"
+[2026-12-07 00:26:01] [--------] [info ] [gin_logger.go:114] 200 |            0s |             ::1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:26:01] [52d92675] [error] [gin_logger.go:110] 503 |          61ms |             ::1 | POST    "/v1/chat/completions"
+[2026-12-07 00:26:12] [--------] [info ] [gin_logger.go:114] 200 |         111ms |             ::1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:26:12] [d3517e70] [error] [gin_logger.go:110] 503 |          12ms |             ::1 | POST    "/v1/chat/completions"
+[2026-12-07 00:26:12] [98deaf82] [error] [gin_logger.go:110] 503 |            0s |             ::1 | POST    "/v1/chat/completions"
+[2026-12-07 00:26:20] [f2a77649] [warn ] [conductor_selection.go:3510] auth unavailable: 2 of 2 candidate(s) for model "claude-sonnet-4-6" (provider=claude) are in cooldown: [provider=claude auth_file=claude-4994a122-marlonsc@gmail.com.json, reason=credential_quota, remaining=70h34m10s], [provider=claude auth_file=claude-f5f130e5-marlon.costa@datacosmos.com.br.json, reason=credential_quota, remaining=129h33m47s]
+[2026-12-07 00:26:20] [f2a77649] [warn ] [gin_logger.go:112] 429 |          53ms |             ::1 | POST    "/v1/chat/completions"
+[2026-12-07 00:26:21] [583b8b49] [info ] [gin_logger.go:114] 200 |        1.252s |             ::1 | POST    "/v1/chat/completions"
+[2026-12-07 00:26:26] [--------] [info ] [gin_logger.go:114] 200 |            0s |             ::1 | GET     "/v8dc/management/routing/model-inventory"
+[2026-12-07 00:26:27] [cb4f1852] [info ] [gin_logger.go:114] 200 |         919ms |             ::1 | POST    "/v1/chat/completions"
+[2026-12-07 00:26:35] [--------] [info ] [events.go:390] auth file changed (CREATE): antigravity-marlonsc@gmail.com.json, processing incrementally
+[2026-12-07 00:26:52] [--------] [info ] [refresh_manager.go:120] refresh manager: background refresh stopped
