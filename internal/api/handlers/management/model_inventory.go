@@ -11,7 +11,47 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/modelrouting"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
+
+// protocolFormats maps a routing protocol to the translator format carrying
+// it: the routing projection names protocols, the translator registry names
+// wire formats.
+var protocolFormats = map[string]sdktranslator.Format{
+	"openai_chat":        sdktranslator.FormatOpenAI,
+	"openai_responses":   sdktranslator.FormatOpenAIResponse,
+	"anthropic_messages": sdktranslator.FormatClaude,
+}
+
+// servableProtocols returns every protocol a route can serve: the ones it
+// proves natively plus every protocol the translator registry can convert into
+// one of them. Routing accepts a request only when the candidate lists its
+// protocol, so a translated protocol must be listed even though the upstream
+// never speaks it natively.
+func servableProtocols(native []string) []string {
+	servable := make(map[string]struct{}, len(native))
+	for _, protocol := range native {
+		servable[protocol] = struct{}{}
+	}
+	registry := sdktranslator.Default()
+	for _, protocol := range native {
+		upstream, ok := protocolFormats[protocol]
+		if !ok {
+			continue
+		}
+		for client, format := range protocolFormats {
+			if registry.HasRequestTransformer(format, upstream) {
+				servable[client] = struct{}{}
+			}
+		}
+	}
+	result := make([]string, 0, len(servable))
+	for protocol := range servable {
+		result = append(result, protocol)
+	}
+	sort.Strings(result)
+	return result
+}
 
 // BuildRoutingInventory combines registered runtime routes with the adopted projection.
 func BuildRoutingInventory(manager *coreauth.Manager, activeState modelrouting.ActiveStateV2) (modelrouting.Inventory, error) {
@@ -161,7 +201,7 @@ func projectedInventoryModels(projection *modelrouting.Config, registered []regi
 					VariantID: variant.VariantKey.VariantID,
 				},
 				DisplayName: cloneOptionalString(variant.DisplayName),
-				Protocols:   append([]string(nil), variant.Protocols...),
+				Protocols:   servableProtocols(variant.Protocols),
 			})
 		}
 		for _, directRoute := range direct.Routes {
@@ -192,7 +232,7 @@ func projectedInventoryModels(projection *modelrouting.Config, registered []regi
 				RuntimeModelID:         directRoute.RuntimeModelID,
 				RouteSelector:          directRoute.RouteSelector,
 				QuotaDomains:           quotaDomains(credentials),
-				Protocols:              append([]string(nil), directRoute.Protocols...),
+				Protocols:              servableProtocols(directRoute.Protocols),
 				Restrictions:           inventoryRestrictions(directRoute.Restrictions),
 				Health:                 health,
 				Selectable:             selectable,
@@ -232,7 +272,7 @@ func projectedInventoryAliases(projection *modelrouting.Config) []modelrouting.I
 					CatalogRouteModelID:    source.CatalogRouteModelID, RuntimeModelID: source.RuntimeModelID,
 					RouteSelector: source.RouteSelector, VariantID: cloneOptionalString(source.VariantID), RouteRank: source.RouteRank,
 					QuotaDomains: append([]string(nil), source.QuotaDomains...), CredentialRefs: refs,
-					Protocols: append([]string(nil), source.Protocols...), Health: inventoryHealth(source.Health),
+					Protocols: servableProtocols(source.Protocols), Health: inventoryHealth(source.Health),
 					Restrictions: inventoryRestrictions(source.Restrictions), Pricing: inventoryPricing(source.Pricing),
 					SelectionReason: source.SelectionReason,
 				})
@@ -340,7 +380,7 @@ func bootstrapInventoryModels(registered []registry.RegisteredRouteSnapshot, aut
 			models[modelID] = built
 		}
 		if facts.variantID != "" {
-			appendBootstrapVariant(&built.model, registeredRoute.Model, facts.variantID, append([]string(nil), facts.protocols...))
+			appendBootstrapVariant(&built.model, registeredRoute.Model, facts.variantID, servableProtocols(facts.protocols))
 		}
 		routeID := registeredRoute.RouteChannel + "\x00" + registeredRoute.RuntimeModelID
 		routeIndexExisting, exists := built.routes[routeID]
@@ -353,7 +393,7 @@ func bootstrapInventoryModels(registered []registry.RegisteredRouteSnapshot, aut
 				CatalogRouteModelID:    facts.catalogRouteModelID,
 				RuntimeModelID:         registeredRoute.RuntimeModelID,
 				RouteSelector:          modelrouting.SelectorForRoute(facts.routeKey, registeredRoute.RuntimeModelID),
-				Protocols:              facts.protocols,
+				Protocols:              servableProtocols(facts.protocols),
 				Restrictions:           []modelrouting.InventoryRestriction{},
 				Credentials:            []modelrouting.InventoryCredential{},
 				SelectionReason:        facts.selectionReason,
