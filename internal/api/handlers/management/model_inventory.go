@@ -11,7 +11,47 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/modelrouting"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
+	sdktranslator "github.com/router-for-me/CLIProxyAPI/v8/sdk/translator"
 )
+
+// protocolFormats maps a routing protocol to the translator format carrying
+// it: the routing projection names protocols, the translator registry names
+// wire formats.
+var protocolFormats = map[string]sdktranslator.Format{
+	"openai_chat":        sdktranslator.FormatOpenAI,
+	"openai_responses":   sdktranslator.FormatOpenAIResponse,
+	"anthropic_messages": sdktranslator.FormatClaude,
+}
+
+// servableProtocols returns every protocol a route can serve: the ones it
+// proves natively plus every protocol the translator registry can convert into
+// one of them. Routing accepts a request only when the candidate lists its
+// protocol, so a translated protocol must be listed even though the upstream
+// never speaks it natively.
+func servableProtocols(native []string) []string {
+	servable := make(map[string]struct{}, len(native))
+	for _, protocol := range native {
+		servable[protocol] = struct{}{}
+	}
+	registry := sdktranslator.Default()
+	for _, protocol := range native {
+		upstream, ok := protocolFormats[protocol]
+		if !ok {
+			continue
+		}
+		for client, format := range protocolFormats {
+			if registry.HasRequestTransformer(format, upstream) {
+				servable[client] = struct{}{}
+			}
+		}
+	}
+	result := make([]string, 0, len(servable))
+	for protocol := range servable {
+		result = append(result, protocol)
+	}
+	sort.Strings(result)
+	return result
+}
 
 // BuildRoutingInventory combines registered runtime routes with the adopted projection.
 func BuildRoutingInventory(manager *coreauth.Manager, activeState modelrouting.ActiveStateV2) (modelrouting.Inventory, error) {
@@ -276,12 +316,20 @@ func bootstrapFactsForRoute(route registry.RegisteredRouteSnapshot, routeIndex i
 		return bootstrapRouteFacts{}, errRoute
 	}
 	if route.CatalogDeclarationOf() == registry.CatalogDeclarationNone {
+		protocols := coreauth.RouteProtocols(route)
+		if len(route.Model.Protocols) == 0 {
+			// A route that declares no protocol at all cannot express its wire
+			// formats: surface every protocol the translators can reach into its
+			// channel protocols so a consumer request is not refused. A route
+			// that declares its own protocols keeps exactly them.
+			protocols = servableProtocols(protocols)
+		}
 		return bootstrapRouteFacts{
 			routeKey:               routeKey,
 			displayName:            route.Model.DisplayName,
 			catalogRouteProviderID: route.RouteChannel,
 			catalogRouteModelID:    route.RuntimeModelID,
-			protocols:              coreauth.RouteProtocols(route),
+			protocols:              protocols,
 			selectionReason:        "route surfaced from its channel without catalog declaration",
 		}, nil
 	}
