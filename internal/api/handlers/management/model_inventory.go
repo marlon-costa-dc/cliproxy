@@ -201,7 +201,7 @@ func projectedInventoryModels(projection *modelrouting.Config, registered []regi
 					VariantID: variant.VariantKey.VariantID,
 				},
 				DisplayName: cloneOptionalString(variant.DisplayName),
-				Protocols:   servableProtocols(variant.Protocols),
+				Protocols:   append([]string(nil), variant.Protocols...),
 			})
 		}
 		for _, directRoute := range direct.Routes {
@@ -232,7 +232,7 @@ func projectedInventoryModels(projection *modelrouting.Config, registered []regi
 				RuntimeModelID:         directRoute.RuntimeModelID,
 				RouteSelector:          directRoute.RouteSelector,
 				QuotaDomains:           quotaDomains(credentials),
-				Protocols:              servableProtocols(directRoute.Protocols),
+				Protocols:              append([]string(nil), directRoute.Protocols...),
 				Restrictions:           inventoryRestrictions(directRoute.Restrictions),
 				Health:                 health,
 				Selectable:             selectable,
@@ -272,7 +272,7 @@ func projectedInventoryAliases(projection *modelrouting.Config) []modelrouting.I
 					CatalogRouteModelID:    source.CatalogRouteModelID, RuntimeModelID: source.RuntimeModelID,
 					RouteSelector: source.RouteSelector, VariantID: cloneOptionalString(source.VariantID), RouteRank: source.RouteRank,
 					QuotaDomains: append([]string(nil), source.QuotaDomains...), CredentialRefs: refs,
-					Protocols: servableProtocols(source.Protocols), Health: inventoryHealth(source.Health),
+					Protocols: append([]string(nil), source.Protocols...), Health: inventoryHealth(source.Health),
 					Restrictions: inventoryRestrictions(source.Restrictions), Pricing: inventoryPricing(source.Pricing),
 					SelectionReason: source.SelectionReason,
 				})
@@ -316,12 +316,20 @@ func bootstrapFactsForRoute(route registry.RegisteredRouteSnapshot, routeIndex i
 		return bootstrapRouteFacts{}, errRoute
 	}
 	if route.CatalogDeclarationOf() == registry.CatalogDeclarationNone {
+		protocols := coreauth.RouteProtocols(route)
+		if len(route.Model.Protocols) == 0 {
+			// A route that declares no protocol at all cannot express its wire
+			// formats: surface every protocol the translators can reach into its
+			// channel protocols so a consumer request is not refused. A route
+			// that declares its own protocols keeps exactly them.
+			protocols = servableProtocols(protocols)
+		}
 		return bootstrapRouteFacts{
 			routeKey:               routeKey,
 			displayName:            route.Model.DisplayName,
 			catalogRouteProviderID: route.RouteChannel,
 			catalogRouteModelID:    route.RuntimeModelID,
-			protocols:              coreauth.RouteProtocols(route),
+			protocols:              protocols,
 			selectionReason:        "route surfaced from its channel without catalog declaration",
 		}, nil
 	}
@@ -380,7 +388,7 @@ func bootstrapInventoryModels(registered []registry.RegisteredRouteSnapshot, aut
 			models[modelID] = built
 		}
 		if facts.variantID != "" {
-			appendBootstrapVariant(&built.model, registeredRoute.Model, facts.variantID, servableProtocols(facts.protocols))
+			appendBootstrapVariant(&built.model, registeredRoute.Model, facts.variantID, append([]string(nil), facts.protocols...))
 		}
 		routeID := registeredRoute.RouteChannel + "\x00" + registeredRoute.RuntimeModelID
 		routeIndexExisting, exists := built.routes[routeID]
@@ -393,7 +401,7 @@ func bootstrapInventoryModels(registered []registry.RegisteredRouteSnapshot, aut
 				CatalogRouteModelID:    facts.catalogRouteModelID,
 				RuntimeModelID:         registeredRoute.RuntimeModelID,
 				RouteSelector:          modelrouting.SelectorForRoute(facts.routeKey, registeredRoute.RuntimeModelID),
-				Protocols:              servableProtocols(facts.protocols),
+				Protocols:              facts.protocols,
 				Restrictions:           []modelrouting.InventoryRestriction{},
 				Credentials:            []modelrouting.InventoryCredential{},
 				SelectionReason:        facts.selectionReason,
