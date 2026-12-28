@@ -42,6 +42,14 @@ type modelRoutingAttemptExecutor struct {
 	executeFn  func(context.Context, *Auth) (cliproxyexecutor.Response, error)
 	prepareFn  func(context.Context, *Auth) (*Auth, error)
 	streamFn   func(context.Context) (*cliproxyexecutor.StreamResult, error)
+	accountFn  func(*Auth) error
+}
+
+func (e *modelRoutingAttemptExecutor) accountErr(auth *Auth) error {
+	if e.accountFn == nil {
+		return nil
+	}
+	return e.accountFn(auth)
 }
 
 func (e *modelRoutingAttemptExecutor) Identifier() string { return e.identifier }
@@ -51,6 +59,9 @@ func (e *modelRoutingAttemptExecutor) Execute(ctx context.Context, auth *Auth, _
 	e.mu.Lock()
 	e.executeIDs = append(e.executeIDs, auth.ID)
 	e.mu.Unlock()
+	if err := e.accountErr(auth); err != nil {
+		return cliproxyexecutor.Response{}, err
+	}
 	if e.executeFn != nil {
 		return e.executeFn(ctx, auth)
 	}
@@ -60,8 +71,11 @@ func (e *modelRoutingAttemptExecutor) Execute(ctx context.Context, auth *Auth, _
 	return cliproxyexecutor.Response{Payload: []byte(`{"choices":[{"message":{"content":"ok"}}]}`)}, nil
 }
 
-func (e *modelRoutingAttemptExecutor) ExecuteStream(ctx context.Context, _ *Auth, _ cliproxyexecutor.Request, _ cliproxyexecutor.Options) (*cliproxyexecutor.StreamResult, error) {
+func (e *modelRoutingAttemptExecutor) ExecuteStream(ctx context.Context, auth *Auth, _ cliproxyexecutor.Request, _ cliproxyexecutor.Options) (*cliproxyexecutor.StreamResult, error) {
 	e.streamCalls.Add(1)
+	if err := e.accountErr(auth); err != nil {
+		return nil, err
+	}
 	if e.streamFn != nil {
 		return e.streamFn(ctx)
 	}
@@ -74,8 +88,11 @@ func (e *modelRoutingAttemptExecutor) ExecuteStream(ctx context.Context, _ *Auth
 	return &cliproxyexecutor.StreamResult{Chunks: chunks}, nil
 }
 
-func (e *modelRoutingAttemptExecutor) CountTokens(context.Context, *Auth, cliproxyexecutor.Request, cliproxyexecutor.Options) (cliproxyexecutor.Response, error) {
+func (e *modelRoutingAttemptExecutor) CountTokens(_ context.Context, auth *Auth, _ cliproxyexecutor.Request, _ cliproxyexecutor.Options) (cliproxyexecutor.Response, error) {
 	e.countCalls.Add(1)
+	if err := e.accountErr(auth); err != nil {
+		return cliproxyexecutor.Response{}, err
+	}
 	if e.countErr != nil {
 		return cliproxyexecutor.Response{}, e.countErr
 	}
@@ -644,6 +661,130 @@ func TestModelRoutingFailureMatrixAdvancesOnlyForConfiguredClasses(t *testing.T)
 				t.Fatalf("credential refresh calls = %d, want 0", got)
 			}
 		})
+	}
+}
+
+// newModelRoutingRefusalRuntime projects a policy that classifies account refusals.
+func newModelRoutingRefusalRuntime(t *testing.T, first, second *modelRoutingAttemptExecutor) modelRoutingTestRuntime {
+	t.Helper()
+	runtime := newModelRoutingTestRuntime(t, first, second, 2)
+	projection := runtime.projection
+	projection.Generation++
+	projection.FailurePolicy.FailoverRules = append(projection.FailurePolicy.FailoverRules, modelrouting.FailoverRule{
+		RuleID: "access-denied", HTTPStatuses: []int{401, 402, 403},
+		ErrorCodes: []string{}, FailureKinds: []modelrouting.FailureKind{},
+	})
+	digest, errDigest := modelrouting.ProjectionDigest(projection)
+	if errDigest != nil {
+		t.Fatalf("ProjectionDigest() error = %v", errDigest)
+	}
+	projection.ProjectionDigest = digest
+	prepared, errPrepare := runtime.manager.PrepareModelRouting(projection)
+	if errPrepare != nil {
+		t.Fatalf("PrepareModelRouting() error = %v", errPrepare)
+	}
+	if errActivate := runtime.manager.ActivatePreparedModelRouting(prepared); errActivate != nil {
+		t.Fatalf("ActivatePreparedModelRouting() error = %v", errActivate)
+	}
+	return runtime
+}
+
+func TestModelRoutingAsksNextAccountWhenOneIsRefused(t *testing.T) {
+	refusals := map[int]string{
+		http.StatusUnauthorized:    `{"error":{"type":"authentication_error","message":"invalid key"}}`,
+		http.StatusPaymentRequired: `{"error":{"type":"invalid_request_error","message":"Your limit is used up."}}`,
+		http.StatusForbidden:       `{"error":{"type":"permission_error","message":"Model access is disabled in this workspace."}}`,
+	}
+	operations := map[string]func(modelRoutingTestRuntime, []string) error{
+		"execute": func(runtime modelRoutingTestRuntime, providers []string) error {
+			_, err := runtime.manager.Execute(context.Background(), providers,
+				cliproxyexecutor.Request{Model: runtime.requestedModel}, modelRoutingOptions())
+			return err
+		},
+		"count": func(runtime modelRoutingTestRuntime, providers []string) error {
+			_, err := runtime.manager.ExecuteCount(context.Background(), providers,
+				cliproxyexecutor.Request{Model: runtime.requestedModel}, modelRoutingOptions())
+			return err
+		},
+		"stream": func(runtime modelRoutingTestRuntime, providers []string) error {
+			result, err := runtime.manager.ExecuteStream(context.Background(), providers,
+				cliproxyexecutor.Request{Model: runtime.requestedModel}, modelRoutingOptions())
+			if err != nil {
+				return err
+			}
+			for chunk := range result.Chunks {
+				if chunk.Err != nil {
+					return chunk.Err
+				}
+			}
+			return nil
+		},
+	}
+	for status, body := range refusals {
+		for operation, invoke := range operations {
+			t.Run(operation+"/"+http.StatusText(status), func(t *testing.T) {
+				refusal := &Error{Message: body, HTTPStatus: status}
+				var mu sync.Mutex
+				asked := make([]string, 0, 2)
+				// Only the first account asked is refused; its sibling serves.
+				first := &modelRoutingAttemptExecutor{identifier: "route-first", accountFn: func(auth *Auth) error {
+					mu.Lock()
+					defer mu.Unlock()
+					asked = append(asked, auth.ID)
+					if auth.ID == asked[0] {
+						return refusal
+					}
+					return nil
+				}}
+				second := &modelRoutingAttemptExecutor{identifier: "route-second"}
+				runtime := newModelRoutingRefusalRuntime(t, first, second)
+
+				if err := invoke(runtime, []string{first.identifier, second.identifier}); err != nil {
+					t.Fatalf("%s error = %v, want the sibling account to serve", operation, err)
+				}
+				if len(asked) != 2 || asked[0] == asked[1] {
+					t.Fatalf("accounts asked = %v, want two distinct accounts of the first candidate", asked)
+				}
+				if calls := second.executeCalls.Load() + second.countCalls.Load() + second.streamCalls.Load(); calls != 0 {
+					t.Fatalf("second candidate calls = %d, want 0", calls)
+				}
+			})
+		}
+	}
+}
+
+func TestModelRoutingAdvancesAfterEveryAccountIsRefused(t *testing.T) {
+	refusal := &Error{Message: "limit is used up", HTTPStatus: http.StatusPaymentRequired}
+	first := &modelRoutingAttemptExecutor{identifier: "route-first", executeErr: refusal}
+	second := &modelRoutingAttemptExecutor{identifier: "route-second"}
+	runtime := newModelRoutingRefusalRuntime(t, first, second)
+
+	response, err := runtime.manager.Execute(context.Background(), []string{first.identifier, second.identifier},
+		cliproxyexecutor.Request{Model: runtime.requestedModel}, modelRoutingOptions())
+	if err != nil {
+		t.Fatalf("Execute() error = %v, want the next candidate to serve", err)
+	}
+	if first.executeCalls.Load() != 2 || second.executeCalls.Load() != 1 {
+		t.Fatalf("calls = %d/%d, want 2/1", first.executeCalls.Load(), second.executeCalls.Load())
+	}
+	if got := response.DownstreamHeaders.Get("X-CLIProxy-Attempts"); got != "3" {
+		t.Fatalf("X-CLIProxy-Attempts = %q, want 3", got)
+	}
+}
+
+func TestModelRoutingReturnsFirstRefusalWhenNoAccountServes(t *testing.T) {
+	firstCause := &Error{Message: "disabled", HTTPStatus: http.StatusForbidden}
+	first := &modelRoutingAttemptExecutor{identifier: "route-first", executeErr: firstCause}
+	second := &modelRoutingAttemptExecutor{identifier: "route-second", executeErr: &Error{Message: "used up", HTTPStatus: http.StatusPaymentRequired}}
+	runtime := newModelRoutingRefusalRuntime(t, first, second)
+
+	_, err := runtime.manager.Execute(context.Background(), []string{first.identifier, second.identifier},
+		cliproxyexecutor.Request{Model: runtime.requestedModel}, modelRoutingOptions())
+	if status := statusCodeFromError(err); status != http.StatusForbidden || !errors.Is(err, firstCause) {
+		t.Fatalf("status = %d (%v), want the first refusal", status, err)
+	}
+	if first.executeCalls.Load() != 2 || second.executeCalls.Load() != 1 {
+		t.Fatalf("calls = %d/%d, want 2/1", first.executeCalls.Load(), second.executeCalls.Load())
 	}
 }
 
