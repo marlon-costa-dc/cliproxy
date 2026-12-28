@@ -230,11 +230,26 @@ func normalizedRoutingProviderSet(providers []string) map[string]struct{} {
 	return result
 }
 
+// recordRoutingSelectionCredential records the account used by a candidate
+// attempt even when preparation fails before the upstream credential fence.
+func recordRoutingSelectionCredential(opts cliproxyexecutor.Options, auth *Auth) {
+	if auth == nil || opts.Metadata == nil {
+		return
+	}
+	if evidence, ok := opts.Metadata[routingExecutionEvidenceKey].(*modelRoutingSelectionEvidence); ok {
+		evidence.record(auth)
+	}
+}
+
 // nextAccountAttempt returns the same candidate without the account that was
 // just refused. A 401, 402 or 403 is about the account (revoked key, no credit,
 // model disabled in its workspace), so the other accounts of the candidate may
-// still serve the request. Every other failure is about the route.
+// still serve the request. A pinned request never switches accounts. Every
+// other failure is about the route.
 func (m *Manager) nextAccountAttempt(ctx context.Context, attempt modelRoutingCandidateAttempt, err error) (modelRoutingCandidateAttempt, bool) {
+	if pinnedAuthIDFromMetadata(attempt.options.Metadata) != "" {
+		return modelRoutingCandidateAttempt{}, false
+	}
 	switch statusCodeFromError(err) {
 	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden:
 	default:

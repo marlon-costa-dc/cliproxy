@@ -1464,6 +1464,7 @@ func (m *Manager) executeMixedOnce(ctx context.Context, providers []string, req 
 				auth = preparedAuth
 			}
 			recordFallbackFailure(ctx, auth, errPrepare)
+			recordRoutingSelectionCredential(opts, auth)
 			errPrepare = markUpstreamExecutionAttemptFromContext(execCtx, errPrepare)
 			if errCtx := execCtx.Err(); errCtx != nil {
 				return cliproxyexecutor.Response{}, errCtx
@@ -1804,6 +1805,7 @@ func (m *Manager) executeCountMixedOnce(ctx context.Context, providers []string,
 				auth = preparedAuth
 			}
 			recordFallbackFailure(ctx, auth, errPrepare)
+			recordRoutingSelectionCredential(opts, auth)
 			errPrepare = markUpstreamExecutionAttemptFromContext(execCtx, errPrepare)
 			if errCtx := execCtx.Err(); errCtx != nil {
 				return cliproxyexecutor.Response{}, errCtx
@@ -2284,6 +2286,7 @@ func (m *Manager) executeStreamMixedOnce(ctx context.Context, providers []string
 				auth = preparedAuth
 			}
 			recordFallbackFailure(ctx, auth, errPrepare)
+			recordRoutingSelectionCredential(opts, auth)
 			errPrepare = markUpstreamExecutionAttemptFromContext(execCtx, errPrepare)
 			if errCtx := execCtx.Err(); errCtx != nil {
 				if selection != nil {

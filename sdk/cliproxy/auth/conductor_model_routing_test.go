@@ -753,6 +753,83 @@ func TestModelRoutingAsksNextAccountWhenOneIsRefused(t *testing.T) {
 	}
 }
 
+func TestModelRoutingAsksNextAccountWhenPreparationFails(t *testing.T) {
+	operations := map[string]func(modelRoutingTestRuntime, []string) error{
+		"execute": func(runtime modelRoutingTestRuntime, providers []string) error {
+			_, err := runtime.manager.Execute(context.Background(), providers,
+				cliproxyexecutor.Request{Model: runtime.requestedModel}, modelRoutingOptions())
+			return err
+		},
+		"count": func(runtime modelRoutingTestRuntime, providers []string) error {
+			_, err := runtime.manager.ExecuteCount(context.Background(), providers,
+				cliproxyexecutor.Request{Model: runtime.requestedModel}, modelRoutingOptions())
+			return err
+		},
+		"stream": func(runtime modelRoutingTestRuntime, providers []string) error {
+			result, err := runtime.manager.ExecuteStream(context.Background(), providers,
+				cliproxyexecutor.Request{Model: runtime.requestedModel}, modelRoutingOptions())
+			if err != nil {
+				return err
+			}
+			for chunk := range result.Chunks {
+				if chunk.Err != nil {
+					return chunk.Err
+				}
+			}
+			return nil
+		},
+	}
+	for operation, invoke := range operations {
+		t.Run(operation, func(t *testing.T) {
+			first := &modelRoutingAttemptExecutor{identifier: "route-first"}
+			first.prepareFn = func(_ context.Context, auth *Auth) (*Auth, error) {
+				if first.prepareCalls.Load() == 1 {
+					return nil, &Error{HTTPStatus: http.StatusForbidden, Message: "Model access is disabled"}
+				}
+				return auth, nil
+			}
+			second := &modelRoutingAttemptExecutor{identifier: "route-second"}
+			runtime := newModelRoutingRefusalRuntime(t, first, second)
+
+			if err := invoke(runtime, []string{first.identifier, second.identifier}); err != nil {
+				t.Fatalf("%s error = %v, want the sibling account to serve", operation, err)
+			}
+			if first.prepareCalls.Load() != 2 {
+				t.Fatalf("PrepareRequestAuth calls = %d, want 2", first.prepareCalls.Load())
+			}
+			if calls := first.executeCalls.Load() + first.countCalls.Load() + first.streamCalls.Load(); calls != 1 {
+				t.Fatalf("first candidate calls = %d, want 1", calls)
+			}
+			if calls := second.executeCalls.Load() + second.countCalls.Load() + second.streamCalls.Load(); calls != 0 {
+				t.Fatalf("second candidate calls = %d, want 0", calls)
+			}
+		})
+	}
+}
+
+func TestModelRoutingPinnedRequestDoesNotSwitchAccounts(t *testing.T) {
+	refusal := &Error{Message: "Model access is disabled", HTTPStatus: http.StatusForbidden}
+	first := &modelRoutingAttemptExecutor{identifier: "route-first", executeErr: refusal}
+	second := &modelRoutingAttemptExecutor{identifier: "route-second"}
+	runtime := newModelRoutingRefusalRuntime(t, first, second)
+	opts := modelRoutingOptions()
+	opts.Metadata = map[string]any{
+		cliproxyexecutor.PinnedAuthMetadataKey: runtime.firstCredential,
+	}
+
+	_, err := runtime.manager.Execute(context.Background(), []string{first.identifier, second.identifier},
+		cliproxyexecutor.Request{Model: runtime.requestedModel}, opts)
+	if err == nil {
+		t.Fatal("Execute() error = nil, want the pinned account refusal")
+	}
+	if first.executeCalls.Load() != 1 {
+		t.Fatalf("first candidate executes = %d, want 1 (no sibling account)", first.executeCalls.Load())
+	}
+	if second.executeCalls.Load() != 0 {
+		t.Fatalf("second candidate executes = %d, want 0", second.executeCalls.Load())
+	}
+}
+
 func TestModelRoutingAdvancesAfterEveryAccountIsRefused(t *testing.T) {
 	refusal := &Error{Message: "limit is used up", HTTPStatus: http.StatusPaymentRequired}
 	first := &modelRoutingAttemptExecutor{identifier: "route-first", executeErr: refusal}
