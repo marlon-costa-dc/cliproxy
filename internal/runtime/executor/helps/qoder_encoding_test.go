@@ -35,7 +35,7 @@ func TestQoderEncodeBody_wafTriggers(t *testing.T) {
 			t.Errorf("encoded body still contains trigger %q", trigger)
 		}
 	}
-	t.Logf("encoded length: %d, first 80 chars: %s", len(encoded), encoded[:min(80, len(encoded))])
+	t.Logf("encoded length: %d, first 80 chars: %s", len(encoded), encoded[:minInt(80, len(encoded))])
 }
 
 func containsStr(s, sub string) bool {
@@ -47,7 +47,7 @@ func containsStr(s, sub string) bool {
 	return false
 }
 
-func min(a, b int) int {
+func minInt(a, b int) int {
 	if a < b {
 		return a
 	}

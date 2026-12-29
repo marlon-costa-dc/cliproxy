@@ -1321,20 +1321,6 @@ func TestReadStreamBootstrapWithholdsSplitClaudeEmptyCompletion(t *testing.T) {
 	}
 }
 
-func TestExecuteEmptyCompletionRotatesAuth(t *testing.T) {
-	executor := &emptyCompletionTestExecutor{
-		executePayloads: map[string][]byte{},
-		executeCalls:    map[string]int{},
-	}
-	manager, ids, model, capture := newEmptyCompletionTestManager(t, executor)
-
-	resp, err := manager.Execute(context.Background(), []string{"claude"}, cliproxyexecutor.Request{Model: model}, cliproxyexecutor.Options{})
-	if err != nil {
-		t.Fatalf("Execute() error = %v", err)
-	}
-	assertRotatesToContent(t, ids, executor.firstExecute, string(resp.Payload), "real", capture)
-}
-
 func TestExecuteStreamEmptyCompletionRotatesAuth(t *testing.T) {
 	executor := &emptyCompletionTestExecutor{
 		streamPayloads: map[string][][]byte{},

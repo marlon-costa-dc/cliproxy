@@ -486,7 +486,7 @@ func newOpenAIImageHandlerWithExecutor(t *testing.T, executor *peekStreamExecuto
 	if _, errRegister := manager.Register(context.Background(), auth); errRegister != nil {
 		t.Fatalf("register auth: %v", errRegister)
 	}
-	registry.GetGlobalRegistry().RegisterClient(authID, executor.Identifier(), []*registry.ModelInfo{{ID: model, Protocols: []string{endpointProtocol(openAIResponsesEndpoint)}}})
+	registry.GetGlobalRegistry().RegisterClient(authID, executor.Identifier(), []*registry.ModelInfo{{ID: model, Type: registry.OpenAIImageModelType, Protocols: []string{endpointProtocol(openAIResponsesEndpoint)}}})
 	t.Cleanup(func() { registry.GetGlobalRegistry().UnregisterClient(authID) })
 	base := handlers.NewBaseAPIHandlers(&sdkconfig.SDKConfig{}, manager)
 	return NewOpenAIAPIHandler(base)

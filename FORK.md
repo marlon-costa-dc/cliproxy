@@ -42,3 +42,21 @@ The routing inventory reports time-bound non-quota blocks as a suspension with
 reason `cooldown` and a resume instant. It keeps the credential unselectable
 during that interval without copying provider error text into the inventory.
 Quota cooldown remains a quota fact.
+
+## Named fork deltas retained on v8.1.40
+
+Every retained delta has an active consumer; everything else follows upstream.
+
+- DataCosmos route publication contract (`PUT /v8dc/management/routing/config.yaml`
+  and `GET /v8dc/management/routing/model-inventory`); consumer: AI Hub model
+  pipeline (`src/ai_hub/config/models.yaml`).
+- Per-candidate/model-routing failover and quota-domain handling
+  (`internal/modelrouting/`, `sdk/cliproxy/auth/model_routing.go`,
+  `conductor_model_routing.go`, `conductor_rate_limit.go`); consumer: AI Hub
+  `ai-hub-balanced`/`ai-hub-fast`/`ai-hub-capable`/`ai-hub-frontier`.
+- OpenCode Zen and OpenCode Go providers/executors; consumer: AI Hub
+  `opencode-go` and OpenCode agents.
+- Kilo provider/executor; consumer: Kilo Code (operator order 28/12/2026).
+- Provider behavior required by the installed consumers (including streaming
+  empty-completion handling and the provider adapters still projected by
+  AI Hub).

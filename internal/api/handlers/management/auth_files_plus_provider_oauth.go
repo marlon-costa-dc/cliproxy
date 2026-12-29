@@ -1490,3 +1490,10 @@ func syncAuthFileExcludedModelsAttribute(auth *coreauth.Auth, touchedRoots map[s
 	auth.Attributes["excluded_models"] = strings.Join(excluded, ",")
 	auth.Attributes["excluded_models_hash"] = diff.ComputeExcludedModelsHash(excluded)
 }
+
+func (h *Handler) saveOAuthTokenRecord(ctx context.Context, state, provider string, record *coreauth.Auth) (string, error) {
+	if errBegin := beginOAuthSessionSave(state, provider); errBegin != nil {
+		return "", errBegin
+	}
+	return h.saveTokenRecord(ctx, record)
+}

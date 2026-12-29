@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -19,22 +20,22 @@ import (
 type unauthorizedRefreshExecutor struct {
 	id string
 
-	mu                       sync.Mutex
-	executeCalls             []string
-	streamCalls              []string
-	refreshCalls             int
-	tokenInvalid             map[string]struct{}
-	refreshFail              bool
-	refreshErr               error
-	streamChunkErr           error
-	streamPayloads           [][]byte
-	lastStreamReq            cliproxyexecutor.Request
-	lastStreamOpts           cliproxyexecutor.Options
-	refreshTokens            map[string]string
-	refreshPatch             *codex.CredentialRefreshPatch
-	onExecute                func(authID string)
-	onRefresh                func()
-	streamUnauthorizedResult func(auth *Auth) *cliproxyexecutor.StreamResult
+	mu             sync.Mutex
+	executeCalls   []string
+	streamCalls    []string
+	refreshCalls   int
+	tokenInvalid   map[string]struct{}
+	refreshFail    bool
+	refreshErr     error
+	streamChunkErr error
+	streamPayloads [][]byte
+	lastStreamReq  cliproxyexecutor.Request
+	lastStreamOpts cliproxyexecutor.Options
+	refreshTokens  map[string]string
+	refreshMeta    map[string]any
+	refreshPatch   *codex.CredentialRefreshPatch
+	onExecute      func(authID string)
+	onRefresh      func()
 }
 
 func (e *unauthorizedRefreshExecutor) Identifier() string { return e.id }
@@ -65,7 +66,6 @@ func (e *unauthorizedRefreshExecutor) ExecuteStream(_ context.Context, auth *Aut
 	e.lastStreamOpts = opts
 	token := authAccessToken(auth)
 	_, invalid := e.tokenInvalid[token]
-	streamFn := e.streamUnauthorizedResult
 	chunkErr := e.streamChunkErr
 	customPayloads := e.streamPayloads
 	onExec := e.onExecute
@@ -74,11 +74,7 @@ func (e *unauthorizedRefreshExecutor) ExecuteStream(_ context.Context, auth *Aut
 		onExec(auth.ID)
 	}
 	if invalid {
-		var res *cliproxyexecutor.StreamResult
-		if streamFn != nil {
-			res = streamFn(auth)
-		}
-		return res, &Error{
+		return nil, &Error{
 			HTTPStatus: http.StatusUnauthorized,
 			Message:    "Your authentication token has been invalidated. Please try signing in again.",
 		}
@@ -113,6 +109,7 @@ func (e *unauthorizedRefreshExecutor) Refresh(_ context.Context, auth *Auth) (*A
 	fail := e.refreshFail
 	next := e.refreshTokens[auth.ID]
 	patch := e.refreshPatch
+	refreshMeta := e.refreshMeta
 	e.mu.Unlock()
 	if onRef != nil {
 		onRef()
@@ -130,6 +127,13 @@ func (e *unauthorizedRefreshExecutor) Refresh(_ context.Context, auth *Auth) (*A
 		next = "refreshed-access-token"
 	}
 	auth.Metadata["access_token"] = next
+	for key, val := range refreshMeta {
+		if val == nil {
+			delete(auth.Metadata, key)
+			continue
+		}
+		auth.Metadata[key] = val
+	}
 	if patch != nil {
 		auth.CodexRefreshPatch = patch
 	}
@@ -754,51 +758,6 @@ func TestManager_Execute_UnauthorizedRefreshThenRetryStillFailsFallsBackOnce(t *
 	}
 }
 
-func TestManager_ExecuteStream_UnauthorizedDrainsPreRefreshStreamResult(t *testing.T) {
-	m, executor, primary, _, model := newUnauthorizedRefreshFixture(t, false)
-
-	producerDone := make(chan struct{})
-	executor.mu.Lock()
-	executor.streamUnauthorizedResult = func(auth *Auth) *cliproxyexecutor.StreamResult {
-		ch := make(chan cliproxyexecutor.StreamChunk)
-		go func() {
-			defer close(producerDone)
-			for i := 0; i < 3; i++ {
-				ch <- cliproxyexecutor.StreamChunk{Payload: []byte("chunk")}
-			}
-			close(ch)
-		}()
-		return &cliproxyexecutor.StreamResult{
-			Headers: http.Header{"X-Auth": {auth.ID}},
-			Chunks:  ch,
-		}
-	}
-	executor.mu.Unlock()
-
-	stream, errStream := m.ExecuteStream(context.Background(), []string{"codex"}, cliproxyexecutor.Request{Model: model}, cliproxyexecutor.Options{})
-	if errStream != nil {
-		t.Fatalf("ExecuteStream error = %v, want success on refreshed primary", errStream)
-	}
-	if stream == nil || stream.Chunks == nil {
-		t.Fatalf("expected stream result")
-	}
-
-	select {
-	case <-producerDone:
-		// success: pre-refresh stream channel was drained
-	case <-time.After(1 * time.Second):
-		t.Fatal("pre-refresh stream chunk channel producer remained blocked, want drained")
-	}
-
-	chunk, ok := <-stream.Chunks
-	if !ok {
-		t.Fatalf("expected stream chunk from refreshed stream")
-	}
-	if got := string(chunk.Payload); got != primary.ID+":fresh-access-token" {
-		t.Fatalf("stream payload = %q, want refreshed primary response", got)
-	}
-}
-
 func TestManagerReloginAfterRefreshFailureRestoresAccount(t *testing.T) {
 	invalidGrant := errors.New(`token refresh failed with status 400: {"error": "invalid_grant", "error_description": "Refresh token not found or invalid"}`)
 	outage := errors.New("token refresh failed with status 503: upstream connect error")
@@ -1101,10 +1060,6 @@ func TestManager_CodexTerminalRenewalRecoveryLifecycle_Issue5783(t *testing.T) {
 	if afterEOFStream.InferenceVerified {
 		t.Fatal("clean EOF stream without terminal completion event must not mark InferenceVerified=true")
 	}
-	// The empty-completion guard may cool the credential after this failed turn.
-	if _, _, errReset := m.ResetQuota(ctx, primary.ID); errReset != nil {
-		t.Fatalf("ResetQuota after incomplete EOF: %v", errReset)
-	}
 
 	// A stream where delta text contains "response.completed" or finish_reason is null must NOT verify inference.
 	for _, falsePositiveChunk := range [][]byte{
@@ -1121,10 +1076,7 @@ func TestManager_CodexTerminalRenewalRecoveryLifecycle_Issue5783(t *testing.T) {
 
 	// A stream that finishes with response.incomplete must NOT verify inference.
 	executor.mu.Lock()
-	executor.streamPayloads = [][]byte{
-		[]byte(`data: {"type":"response.output_text.delta","delta":"partial"}` + "\n\n"),
-		[]byte(`data: {"type":"response.incomplete","response":{"status":"incomplete"}}` + "\n\n"),
-	}
+	executor.streamPayloads = [][]byte{[]byte(`data: {"type":"response.incomplete","response":{"status":"incomplete"}}` + "\n\n")}
 	executor.mu.Unlock()
 	respIncompleteStream, errRespIncomplete := m.ExecuteStream(ctx, []string{"codex"}, cliproxyexecutor.Request{Model: model}, cliproxyexecutor.Options{})
 	if errRespIncomplete != nil {
@@ -1138,9 +1090,6 @@ func TestManager_CodexTerminalRenewalRecoveryLifecycle_Issue5783(t *testing.T) {
 	}
 	if _, errVerifyIncomplete := m.VerifyInference(ctx, primary.ID, model); errVerifyIncomplete == nil {
 		t.Fatal("VerifyInference must fail when stream ends with response.incomplete")
-	}
-	if _, _, errReset := m.ResetQuota(ctx, primary.ID); errReset != nil {
-		t.Fatalf("ResetQuota after incomplete verification: %v", errReset)
 	}
 
 	// Operator-triggered VerifyInference pins to primary, uses an isolated session and a minimal 16-token (Codex floor) prompt, and marks InferenceVerified = true upon response.completed.
@@ -1430,10 +1379,12 @@ func TestManager_AccessTokenOnlyUpdateAndDiskAdoption_Issue5783(t *testing.T) {
 		t.Fatalf("NextRefreshAfter = %v, want deferred to new access_token expiry %v", afterAccessOnly.NextRefreshAfter, newExp)
 	}
 
-	// 2. A Refresh that only adopts disk-rotated credentials (UpstreamRefreshed=false) clears RequiresSignIn but keeps RenewalVerified=false.
+	// 2. A Refresh that only adopts disk-rotated credentials (UpstreamRefreshed=false) clears RequiresSignIn,
+	// keeps RenewalVerified=false, and adopts the disk grant's persisted last_refresh rather than fabricating now.
+	diskRefreshedAt := now.Add(-2 * time.Hour).UTC().Truncate(time.Second)
 	diskPatch := codex.NewCredentialRefreshPatch(
 		afterAccessOnly.Metadata,
-		map[string]any{"access_token": "disk-at", "refresh_token": "disk-rt", "expired": newExp.Format(time.RFC3339)},
+		map[string]any{"access_token": "disk-at", "refresh_token": "disk-rt", "expired": newExp.Format(time.RFC3339), "last_refresh": diskRefreshedAt.Format(time.RFC3339)},
 		true,
 		false,
 	)
@@ -1441,6 +1392,7 @@ func TestManager_AccessTokenOnlyUpdateAndDiskAdoption_Issue5783(t *testing.T) {
 	executor.mu.Lock()
 	executor.refreshErr = nil
 	executor.refreshTokens = map[string]string{auth.ID: "disk-at"}
+	executor.refreshMeta = map[string]any{"refresh_token": "disk-rt", "last_refresh": diskRefreshedAt.Format(time.RFC3339)}
 	executor.refreshPatch = diskPatch
 	executor.mu.Unlock()
 
@@ -1455,6 +1407,33 @@ func TestManager_AccessTokenOnlyUpdateAndDiskAdoption_Issue5783(t *testing.T) {
 		t.Fatalf("disk-only adoption must NOT mark RenewalVerified=true, got verified=%v state=%q",
 			afterDiskAdopt.RenewalVerified, afterDiskAdopt.RenewalStateAt(now))
 	}
+	if !afterDiskAdopt.LastRefreshedAt.Equal(diskRefreshedAt) {
+		t.Fatalf("disk-only adoption LastRefreshedAt = %v, want persisted disk last_refresh %v", afterDiskAdopt.LastRefreshedAt, diskRefreshedAt)
+	}
+
+	// 2b. Disk-only adoption without last_refresh must not fabricate now or keep the previous grant's timestamp.
+	diskNoTSPatch := codex.NewCredentialRefreshPatch(
+		afterDiskAdopt.Metadata,
+		map[string]any{"access_token": "disk-at-2", "refresh_token": "disk-rt-2", "expired": newExp.Format(time.RFC3339)},
+		true,
+		false,
+	)
+	diskNoTSPatch.SetUpstreamRefreshed(false)
+	executor.mu.Lock()
+	executor.refreshTokens = map[string]string{auth.ID: "disk-at-2"}
+	executor.refreshMeta = map[string]any{"refresh_token": "disk-rt-2", "last_refresh": nil}
+	executor.refreshPatch = diskNoTSPatch
+	executor.mu.Unlock()
+	if _, errForceNoTS := m.ForceRefreshAuth(ctx, auth.ID); errForceNoTS != nil {
+		t.Fatalf("ForceRefreshAuth (disk adoption without last_refresh) error: %v", errForceNoTS)
+	}
+	afterDiskNoTS, _ := m.GetByID(auth.ID)
+	if !afterDiskNoTS.LastRefreshedAt.IsZero() {
+		t.Fatalf("disk-only adoption without last_refresh set LastRefreshedAt = %v, want zero", afterDiskNoTS.LastRefreshedAt)
+	}
+	executor.mu.Lock()
+	executor.refreshMeta = nil
+	executor.mu.Unlock()
 
 	// 3. When a credential has both outer refresh_token and a healthy siwc.refresh_token, an outer terminal refresh failure
 	// must NOT poison the healthy siwc.refresh_token or prevent recovery when only the outer refresh_token is re-authenticated.
@@ -1989,5 +1968,34 @@ func TestManager_ForceRefreshAuth_SignInRequiredDoesNotReadmitDeadCredential_Iss
 	if !afterUpdSIWC.Unavailable || afterUpdSIWC.Status != StatusError || !afterUpdSIWC.RequiresSignIn {
 		t.Fatalf("Update of inactive SIWC partition cleared terminal outer failure: Unavailable=%v Status=%s RequiresSignIn=%v",
 			afterUpdSIWC.Unavailable, afterUpdSIWC.Status, afterUpdSIWC.RequiresSignIn)
+	}
+}
+
+func TestSanitizeRenewalMessageRedactsBareGoogleTokensAPIKeysAndPLT(t *testing.T) {
+	raw := "refresh failed ya29.a0AfB_bareAccess99 1//0gBareRefresh_88 sk-proj-0123456789abcdef0000 ?plt=SECRET_PLT_42"
+	got := SanitizeRenewalMessage(raw)
+	for _, leaked := range []string{
+		"ya29.a0AfB_bareAccess99",
+		"1//0gBareRefresh_88",
+		"sk-proj-0123456789abcdef0000",
+		"SECRET_PLT_42",
+	} {
+		if strings.Contains(got, leaked) {
+			t.Fatalf("SanitizeRenewalMessage() leaked %q in %q", leaked, got)
+		}
+	}
+
+	for _, sample := range []string{
+		"appeal denied: plt=PRIVATE_VALUE",
+		"plt=PRIVATE_VALUE",
+	} {
+		gotPatterns := redactRenewalPatterns(sample)
+		if strings.Contains(gotPatterns, "PRIVATE_VALUE") || strings.Contains(gotPatterns, "[redacted]]") {
+			t.Fatalf("redactRenewalPatterns(%q) = %q, want clean plt=[redacted]", sample, gotPatterns)
+		}
+		gotSanitized := SanitizeRenewalMessage(sample)
+		if strings.Contains(gotSanitized, "PRIVATE_VALUE") || strings.Contains(gotSanitized, "[redacted]]") {
+			t.Fatalf("SanitizeRenewalMessage(%q) = %q, want clean plt=[redacted]", sample, gotSanitized)
+		}
 	}
 }

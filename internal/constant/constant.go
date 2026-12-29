@@ -45,4 +45,7 @@ const (
 
 	// OpenCodeGo represents the OpenCode Go provider identifier.
 	OpenCodeGo = "opencode-go"
+
+	// GoogleUltra represents the Google AI Ultra OAuth provider identifier.
+	GoogleUltra = "google-ultra"
 )

@@ -434,6 +434,8 @@ type emptyCompletionAccum struct {
 	completionTokens  int
 	sawUsage          bool
 	blocked           bool
+	passThrough       bool
+	responsesEvent    bool
 	sawMetadataOnly   bool
 	sawMessageData    bool
 	sawResponseOutput bool
@@ -666,6 +668,14 @@ func (a *emptyCompletionAccum) evalOpenAIResponse(data []byte) bool {
 	}
 	a.recognized = true
 	a.sawMessageData = true
+	if evType != "" {
+		a.responsesEvent = true
+	}
+	if objName == "response" {
+		// A non-stream Responses object is never judged empty by this detector:
+		// its empty output is a valid pass-through (codex responses contract).
+		a.passThrough = true
+	}
 
 	var chunk openAIResponseChunk
 	if err := json.Unmarshal(data, &chunk); err != nil {
@@ -980,13 +990,13 @@ func (a *emptyCompletionAccum) evalGemini(data []byte) bool {
 
 // empty reports whether the accumulated stream is an empty completion.
 func (a *emptyCompletionAccum) empty() bool {
-	if a.sawUnknownData || a.blocked || a.hasContent || a.hasToolCalls || (a.sawUsage && a.completionTokens > 0) {
+	if a.sawUnknownData || a.blocked || a.passThrough || a.hasContent || a.hasToolCalls || (a.sawUsage && a.completionTokens > 0) {
 		return false
 	}
 	if a.recognized && a.terminal {
 		return true
 	}
-	if a.recognized {
+	if a.recognized && !a.responsesEvent {
 		return true
 	}
 	if a.sawMetadataOnly && !a.sawMessageData {

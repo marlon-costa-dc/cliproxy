@@ -48,7 +48,7 @@ func (r *ModelRegistry) RegisteredRouteSnapshotsAt(now time.Time) []RegisteredRo
 			reason, _, _ := clientSuspensionActive(registration, clientID, now)
 			snapshot := RegisteredRouteSnapshot{
 				ClientID: clientID, RouteChannel: provider, RuntimeModelID: modelID,
-				Model: cloneModelInfo(info), SuspensionReason: reason,
+				Model: CloneModelInfo(info), SuspensionReason: reason,
 				LastUpdated: registration.LastUpdated.UTC(),
 			}
 			if markedAt := registration.QuotaExceededClients[clientID]; markedAt != nil {

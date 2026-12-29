@@ -24,6 +24,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	coreexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
+	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/usage"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -97,6 +98,21 @@ func NewHandler(authManager *auth.Manager, cfg *config.Config) *Handler {
 		log.WithError(errUpdate).Error("failed to configure Codex Live media relay")
 	}
 	return handler
+}
+
+// Live requests have no executor usage reporter. Scope the observation to the
+// rejected response, not to the entire session or to credential preparation.
+func liveResponseContext(ctx context.Context, response *http.Response, wsURL string) context.Context {
+	var observer usage.UpstreamObserver
+	if response != nil {
+		if wsURL != "" {
+			observer.ObserveWebsocket(wsURL)
+		} else {
+			// The response request reflects the last HTTP hop after redirects.
+			observer.ObserveHTTP(response.Request)
+		}
+	}
+	return observer.WithContext(ctx)
 }
 
 // UpdateConfig atomically applies Codex Live media relay settings to new sessions.
@@ -242,8 +258,9 @@ func (h *Handler) Handle(c *gin.Context) {
 	selectionOpts := coreexecutor.Options{
 		Headers:         liveSelectionHeaders(c),
 		OriginalRequest: body,
+		Metadata:        liveSelectionMetadata(c, nil),
 	}
-	ctx = handlers.EnrichContextWithSessionHierarchy(ctx, selectionOpts.Headers, body, nil)
+	ctx = handlers.EnrichContextWithSessionHierarchy(ctx, selectionOpts.Headers, body, selectionOpts.Metadata)
 	selection, selected, errSelect := h.selectOAuth(ctx, model, selectionOpts)
 	if errSelect != nil {
 		writeSelectionError(c, errSelect)
@@ -360,7 +377,6 @@ func (h *Handler) Handle(c *gin.Context) {
 		writeLiveError(c, clienterror.HTTPStatusFromErrorOr(errRequest, http.StatusBadGateway), errRequest.Error())
 		return
 	}
-
 	var closeResponseOnce sync.Once
 	var closeResponseErr error
 	closeResponseBody := func() error {
@@ -375,45 +391,23 @@ func (h *Handler) Handle(c *gin.Context) {
 	defer func() { _ = closeResponseBody() }()
 	if selection != nil {
 		if errBind := selection.Bind(closeResponseBody); errBind != nil {
-			selection.End("response_bind_failed")
 			if resp.StatusCode == http.StatusUnauthorized {
-				h.authManager.ReportHomeUnauthorized(ctx, selected, "codex", model)
+				h.authManager.ReportHomeUnauthorized(liveResponseContext(ctx, resp, ""), selected, "codex", model)
 			}
+			selection.End("response_bind_failed")
 			writeLiveError(c, http.StatusServiceUnavailable, errBind.Error())
 			return
 		}
-	}
-	if selection != nil && resp.StatusCode == http.StatusUnauthorized {
-		responseHeaders := callResponseHeaders(resp.Header)
-		helps.RecordAPIResponseMetadata(ctx, runtimeConfig, resp.StatusCode, responseHeaders)
-		body, errRead := readLimitedBody(resp.Body)
-		helps.AppendAPIResponseChunk(ctx, runtimeConfig, body)
-		h.authManager.ReportHomeUnauthorizedBody(ctx, selected, "codex", model, string(body))
-		selection.End("unauthorized")
-		if errClose := resp.Body.Close(); errClose != nil {
-			log.Errorf("codex live: close unauthorized response body error: %v", errClose)
-		}
-		if errRead != nil {
-			helps.RecordAPIResponseError(ctx, runtimeConfig, errRead)
-			writeLiveError(c, clienterror.HTTPStatusFromErrorOr(errRead, http.StatusBadGateway), "Failed to read Codex live response")
-			return
-		}
-		copyRealtimeHandshakeHeaders(c.Writer.Header(), resp.Header)
-		if contentType := resp.Header.Get("Content-Type"); contentType != "" {
-			c.Header("Content-Type", contentType)
-		}
-		c.Status(resp.StatusCode)
-		if _, errWrite := c.Writer.Write(body); errWrite != nil {
-			log.Warnf("codex live: write unauthorized response body: %v", errWrite)
-		}
-		return
 	}
 
 	responseHeaders := callResponseHeaders(resp.Header)
 	helps.RecordAPIResponseMetadata(ctx, runtimeConfig, resp.StatusCode, responseHeaders)
 	responseBody, errResponse := readLimitedBody(resp.Body)
-	helps.AppendAPIResponseChunk(ctx, runtimeConfig, responseBody)
 	if errResponse != nil {
+		helps.AppendAPIResponseChunk(ctx, runtimeConfig, responseBody)
+		if selection != nil && resp.StatusCode == http.StatusUnauthorized {
+			h.authManager.ReportHomeUnauthorized(liveResponseContext(ctx, resp, ""), selected, "codex", model, responseBody)
+		}
 		helps.RecordAPIResponseError(ctx, runtimeConfig, errResponse)
 		message := "Failed to read Codex live response"
 		status := clienterror.HTTPStatusFromErrorOr(errResponse, http.StatusBadGateway)
@@ -425,6 +419,10 @@ func (h *Handler) Handle(c *gin.Context) {
 		return
 	}
 	helps.AppendAPIResponseChunk(ctx, runtimeConfig, responseBody)
+	if selection != nil && resp.StatusCode == http.StatusUnauthorized {
+		h.authManager.ReportHomeUnauthorized(liveResponseContext(ctx, resp, ""), selected, "codex", model, responseBody)
+		log.WithField("status", resp.StatusCode).Warnf("codex live upstream request failed: %s", logging.SafeDiagnosticForLog(string(responseBody)))
+	}
 	responseBodyToWrite := responseBody
 	success := resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices
 	callID := ""
@@ -529,6 +527,20 @@ func mediaCredentialName(selected *auth.Auth, authIndex string) string {
 	return strings.TrimSpace(authIndex)
 }
 
+func liveSelectionMetadata(c *gin.Context, base map[string]any) map[string]any {
+	callerScope := handlers.RequestCallerScope(c)
+	if callerScope == "" {
+		return base
+	}
+	if base == nil {
+		return map[string]any{
+			coreexecutor.CallerScopeMetadataKey: callerScope,
+		}
+	}
+	base[coreexecutor.CallerScopeMetadataKey] = callerScope
+	return base
+}
+
 func (h *Handler) selectOAuth(ctx context.Context, model string, opts coreexecutor.Options) (*auth.HomeDispatchSelection, *auth.Auth, error) {
 	var selection *auth.HomeDispatchSelection
 	var selected *auth.Auth
@@ -566,12 +578,13 @@ func readLimitedBody(body io.Reader) ([]byte, error) {
 	}
 	payload, errRead := io.ReadAll(io.LimitReader(body, maxBodySize+1))
 	if errRead != nil {
-		// Keep the bytes already received so callers can forward the upstream
-		// error body instead of replacing it with a generic message.
+		if len(payload) > maxBodySize {
+			payload = payload[:maxBodySize]
+		}
 		return payload, errRead
 	}
 	if len(payload) > maxBodySize {
-		return nil, errBodyTooLarge
+		return payload[:maxBodySize], errBodyTooLarge
 	}
 	return payload, nil
 }

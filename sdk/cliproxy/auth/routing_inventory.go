@@ -9,17 +9,17 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 )
 
-// ModelAvailability reports why selection skips a credential for a model.
-type ModelAvailability struct {
+// ModelRouteAvailability reports why selection skips a credential for a model.
+type ModelRouteAvailability struct {
 	Blocked       bool
 	QuotaCooldown bool
 	RecoverAt     time.Time
 }
 
 // AvailabilityForModel returns the selection availability of auth for model at now.
-func AvailabilityForModel(auth *Auth, model string, now time.Time) ModelAvailability {
+func AvailabilityForModel(auth *Auth, model string, now time.Time) ModelRouteAvailability {
 	blocked, reason, next := isAuthBlockedForModel(auth, model, now)
-	return ModelAvailability{Blocked: blocked, QuotaCooldown: blocked && reason == blockReasonCooldown, RecoverAt: next}
+	return ModelRouteAvailability{Blocked: blocked, QuotaCooldown: blocked && reason == blockReasonCooldown, RecoverAt: next}
 }
 
 // CredentialReferenceID returns the stable secret-free identifier used by the

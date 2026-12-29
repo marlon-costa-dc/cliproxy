@@ -188,6 +188,33 @@
       }
     },
     {
+      "id": "claude-opus-5.6",
+      "object": "model",
+      "owned_by": "copilot",
+      "type": "copilot",
+      "display_name": "Claude Opus 5.6",
+      "context_length": 1000000,
+      "inputTokenLimit": 1000000,
+      "outputTokenLimit": 128000,
+      "max_completion_tokens": 128000,
+      "supportedInputModalities": [
+        "text",
+        "image"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ],
+      "thinking": {
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    },
+    {
       "id": "claude-opus-5.5",
       "object": "model",
       "owned_by": "copilot",
@@ -240,6 +267,33 @@
           "max"
         ],
         "zero_allowed": true
+      }
+    },
+    {
+      "id": "claude-sonnet-5.6",
+      "object": "model",
+      "owned_by": "copilot",
+      "type": "copilot",
+      "display_name": "Claude Sonnet 5.6",
+      "context_length": 1000000,
+      "inputTokenLimit": 936000,
+      "outputTokenLimit": 128000,
+      "max_completion_tokens": 128000,
+      "supportedInputModalities": [
+        "text",
+        "image"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ],
+      "thinking": {
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       }
     },
     {
@@ -366,6 +420,33 @@
           "low",
           "medium",
           "high"
+        ]
+      }
+    },
+    {
+      "id": "gemini-helium",
+      "object": "model",
+      "owned_by": "copilot",
+      "type": "copilot",
+      "display_name": "Gemini Helium",
+      "context_length": 1048576,
+      "inputTokenLimit": 983040,
+      "outputTokenLimit": 65536,
+      "max_completion_tokens": 65536,
+      "supportedInputModalities": [
+        "text",
+        "image"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ],
+      "thinking": {
+        "levels": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
         ]
       }
     },
@@ -533,6 +614,14 @@
         ],
         "zero_allowed": true
       }
+    },
+    {
+      "id": "gpt-6-luna-decisions",
+      "object": "model",
+      "owned_by": "copilot",
+      "type": "copilot",
+      "display_name": "GPT-6 Luna Decisions",
+      "supports_decisions": true
     },
     {
       "id": "gpt-6-sol",
@@ -1112,6 +1201,38 @@
       ]
     },
     {
+      "id": "claude-opus-5-6",
+      "object": "model",
+      "created": 1797811200,
+      "owned_by": "anthropic",
+      "type": "claude",
+      "display_name": "Claude Opus 5.6",
+      "description": "Claude Opus 5.6 for long-running coding agents and complex knowledge work",
+      "context_length": 1000000,
+      "max_completion_tokens": 128000,
+      "thinking": {
+        "zero_allowed": false,
+        "dynamic_allowed": true,
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ],
+      "native_capabilities": {
+        "web_search": true
+      }
+    },
+    {
       "id": "claude-opus-5-5",
       "native_capabilities": {
         "web_search": true
@@ -1142,6 +1263,38 @@
       "supportedOutputModalities": [
         "text"
       ]
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "object": "model",
+      "created": 1797811200,
+      "owned_by": "anthropic",
+      "type": "claude",
+      "display_name": "Claude Sonnet 5.6",
+      "description": "Claude Sonnet 5.6 for fast coding, agentic tasks, and enterprise workflows",
+      "context_length": 1000000,
+      "max_completion_tokens": 128000,
+      "thinking": {
+        "zero_allowed": false,
+        "dynamic_allowed": true,
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ],
+      "native_capabilities": {
+        "web_search": true
+      }
     },
     {
       "id": "claude-sonnet-5-5",
@@ -1546,6 +1699,44 @@
       "supportedInputModalities": [
         "text",
         "image"
+      ],
+      "supportedOutputModalities": [
+        "text",
+        "image"
+      ],
+      "native_capabilities": {
+        "web_search": true
+      }
+    },
+    {
+      "id": "gemini-nano-banana-3",
+      "object": "model",
+      "created": 1796688000,
+      "owned_by": "google",
+      "type": "gemini",
+      "display_name": "Gemini Nano Banana 3",
+      "name": "models/gemini-nano-banana-3",
+      "version": "3.0",
+      "description": "Gemini Nano Banana 3",
+      "inputTokenLimit": 131072,
+      "outputTokenLimit": 65536,
+      "supportedGenerationMethods": [
+        "generateContent",
+        "countTokens",
+        "createCachedContent",
+        "batchGenerateContent"
+      ],
+      "thinking": {
+        "levels": [
+          "minimal",
+          "medium",
+          "high"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "video"
       ],
       "supportedOutputModalities": [
         "text",
@@ -2238,6 +2429,44 @@
       "supportedInputModalities": [
         "text",
         "image"
+      ],
+      "supportedOutputModalities": [
+        "text",
+        "image"
+      ],
+      "native_capabilities": {
+        "web_search": true
+      }
+    },
+    {
+      "id": "gemini-nano-banana-3",
+      "object": "model",
+      "created": 1796688000,
+      "owned_by": "google",
+      "type": "gemini",
+      "display_name": "Gemini Nano Banana 3",
+      "name": "models/gemini-nano-banana-3",
+      "version": "3.0",
+      "description": "Gemini Nano Banana 3",
+      "inputTokenLimit": 131072,
+      "outputTokenLimit": 65536,
+      "supportedGenerationMethods": [
+        "generateContent",
+        "countTokens",
+        "createCachedContent",
+        "batchGenerateContent"
+      ],
+      "thinking": {
+        "levels": [
+          "minimal",
+          "medium",
+          "high"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "video"
       ],
       "supportedOutputModalities": [
         "text",
@@ -3419,6 +3648,44 @@
       }
     },
     {
+      "id": "gemini-nano-banana-3",
+      "object": "model",
+      "created": 1796688000,
+      "owned_by": "google",
+      "type": "gemini",
+      "display_name": "Gemini Nano Banana 3",
+      "name": "models/gemini-nano-banana-3",
+      "version": "3.0",
+      "description": "Gemini Nano Banana 3",
+      "inputTokenLimit": 131072,
+      "outputTokenLimit": 65536,
+      "supportedGenerationMethods": [
+        "generateContent",
+        "countTokens",
+        "createCachedContent",
+        "batchGenerateContent"
+      ],
+      "thinking": {
+        "levels": [
+          "minimal",
+          "medium",
+          "high"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "video"
+      ],
+      "supportedOutputModalities": [
+        "text",
+        "image"
+      ],
+      "native_capabilities": {
+        "web_search": true
+      }
+    },
+    {
       "id": "gemini-3.5-flash",
       "object": "model",
       "created": 1779235200,
@@ -3893,6 +4160,46 @@
   ],
   "codex-team": [
     {
+      "id": "gpt-6.3-astra",
+      "object": "model",
+      "created": 1797033600,
+      "owned_by": "openai",
+      "type": "openai",
+      "display_name": "GPT 6.3 Astra",
+      "version": "gpt-6.3",
+      "description": "GPT-6.3 Astra for complex coding and professional work.",
+      "context_length": 272000,
+      "max_completion_tokens": 128000,
+      "supported_parameters": [
+        "tools"
+      ],
+      "thinking": {
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "modes": [
+          "ultra",
+          "persistent"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "audio"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ],
+      "native_capabilities": {
+        "web_search": true
+      },
+      "support_configuration_update": true
+    },
+    {
       "id": "gpt-6.2-astra",
       "object": "model",
       "created": 1794942000,
@@ -3913,6 +4220,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -3935,7 +4245,7 @@
       "type": "openai",
       "display_name": "GPT 6.2 Sol",
       "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our go-to model for everyday work, from coding to powering agents at scale.",
+      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
       "context_length": 500000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -3948,6 +4258,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -3983,6 +4296,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4018,6 +4334,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4053,6 +4372,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4088,6 +4410,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4180,7 +4505,7 @@
       "type": "openai",
       "display_name": "GPT 5.6 Sol",
       "version": "gpt-5.6",
-      "description": "Our most capable model yet. GPT-5.6 Sol can tackle complex code changes, dig into research, produce polished documents, and take on your most ambitious work. Sol is highly capable at lower reasoning efforts\u2014try starting lower, then turn it up for harder jobs.",
+      "description": "Our most capable model yet. GPT-5.6 Sol can tackle complex code changes, dig into research, produce polished documents, and take on your most ambitious work. Sol is highly capable at lower reasoning efforts—try starting lower, then turn it up for harder jobs.",
       "context_length": 372000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4193,6 +4518,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4227,6 +4555,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4316,6 +4647,46 @@
   ],
   "codex-plus": [
     {
+      "id": "gpt-6.3-astra",
+      "object": "model",
+      "created": 1797033600,
+      "owned_by": "openai",
+      "type": "openai",
+      "display_name": "GPT 6.3 Astra",
+      "version": "gpt-6.3",
+      "description": "GPT-6.3 Astra for complex coding and professional work.",
+      "context_length": 272000,
+      "max_completion_tokens": 128000,
+      "supported_parameters": [
+        "tools"
+      ],
+      "thinking": {
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "modes": [
+          "ultra",
+          "persistent"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "audio"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ],
+      "native_capabilities": {
+        "web_search": true
+      },
+      "support_configuration_update": true
+    },
+    {
       "id": "gpt-6.2-astra",
       "object": "model",
       "created": 1794942000,
@@ -4336,6 +4707,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4358,7 +4732,7 @@
       "type": "openai",
       "display_name": "GPT 6.2 Sol",
       "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our go-to model for everyday work, from coding to powering agents at scale.",
+      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
       "context_length": 500000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4371,6 +4745,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4406,6 +4783,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4441,6 +4821,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4476,6 +4859,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4511,6 +4897,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4603,7 +4992,7 @@
       "type": "openai",
       "display_name": "GPT 5.6 Sol",
       "version": "gpt-5.6",
-      "description": "Our most capable model yet. GPT-5.6 Sol can tackle complex code changes, dig into research, produce polished documents, and take on your most ambitious work. Sol is highly capable at lower reasoning efforts\u2014try starting lower, then turn it up for harder jobs.",
+      "description": "Our most capable model yet. GPT-5.6 Sol can tackle complex code changes, dig into research, produce polished documents, and take on your most ambitious work. Sol is highly capable at lower reasoning efforts—try starting lower, then turn it up for harder jobs.",
       "context_length": 372000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4616,6 +5005,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4650,6 +5042,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4739,6 +5134,46 @@
   ],
   "codex-pro": [
     {
+      "id": "gpt-6.3-astra",
+      "object": "model",
+      "created": 1797033600,
+      "owned_by": "openai",
+      "type": "openai",
+      "display_name": "GPT 6.3 Astra",
+      "version": "gpt-6.3",
+      "description": "GPT-6.3 Astra for complex coding and professional work.",
+      "context_length": 272000,
+      "max_completion_tokens": 128000,
+      "supported_parameters": [
+        "tools"
+      ],
+      "thinking": {
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "modes": [
+          "ultra",
+          "persistent"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "audio"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ],
+      "native_capabilities": {
+        "web_search": true
+      },
+      "support_configuration_update": true
+    },
+    {
       "id": "gpt-6.2-astra",
       "object": "model",
       "created": 1794942000,
@@ -4759,6 +5194,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4781,7 +5219,7 @@
       "type": "openai",
       "display_name": "GPT 6.2 Sol",
       "version": "gpt-6.2",
-      "description": "GPT-6.2 Astra is our go-to model for everyday work, from coding to powering agents at scale.",
+      "description": "GPT-6.2 Sol is our go-to model for everyday work, from coding to powering agents at scale.",
       "context_length": 500000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
@@ -4794,6 +5232,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4829,6 +5270,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4864,6 +5308,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4899,6 +5346,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -4934,6 +5384,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -5026,8 +5479,8 @@
       "type": "openai",
       "display_name": "GPT 5.6 Sol",
       "version": "gpt-5.6",
-      "description": "Our most capable model yet. GPT-5.6 Sol can tackle complex code changes, dig into research, produce polished documents, and take on your most ambitious work. Sol is highly capable at lower reasoning efforts\u2014try starting lower, then turn it up for harder jobs.",
-      "context_length": 372000,
+      "description": "Our most capable model yet. GPT-5.6 Sol can tackle complex code changes, dig into research, produce polished documents, and take on your most ambitious work. Sol is highly capable at lower reasoning efforts—try starting lower, then turn it up for harder jobs.",
+      "context_length": 921000,
       "max_completion_tokens": 128000,
       "supported_parameters": [
         "tools"
@@ -5039,6 +5492,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -5073,6 +5529,9 @@
           "high",
           "xhigh",
           "max"
+        ],
+        "modes": [
+          "ultra"
         ]
       },
       "supportedInputModalities": [
@@ -6037,7 +6496,7 @@
       "type": "xai",
       "display_name": "Grok Build 0.1",
       "name": "grok-build-0.1",
-      "description": "Grok Build 0.1 is xAI\u2019s fast coding model trained specifically for agentic software engineering workflows.",
+      "description": "Grok Build 0.1 is xAI’s fast coding model trained specifically for agentic software engineering workflows.",
       "context_length": 256000,
       "max_completion_tokens": 256000,
       "supportedInputModalities": [
@@ -6363,6 +6822,40 @@
       }
     },
     {
+      "id": "muse-ember-1.1",
+      "object": "model",
+      "created": 1796774400,
+      "owned_by": "meta",
+      "type": "meta",
+      "display_name": "Muse Ember 1.1",
+      "name": "muse-ember-1.1",
+      "description": "Meta's smallest and most efficient model designed for complex reasoning execution, tool calls, coding subtasks, routing, extraction, and long document parsing.",
+      "context_length": 1048576,
+      "max_completion_tokens": 524288,
+      "thinking": {
+        "levels": [
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "video",
+        "audio"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ],
+      "native_capabilities": {
+        "web_search": true
+      }
+    },
+    {
       "id": "muse-wonder-1.0",
       "object": "model",
       "created": 1791763200,
@@ -6627,6 +7120,250 @@
       ]
     }
   ],
+  "google-ultra": [
+    {
+      "id": "gemini-4-hydrogen",
+      "object": "model",
+      "created": 1784000000,
+      "owned_by": "google",
+      "type": "google-ultra",
+      "display_name": "Gemini 4 Hydrogen",
+      "name": "models/gemini-4-hydrogen",
+      "version": "4.0",
+      "description": "Gemini 4 Hydrogen (Google AI Ultra plan)",
+      "context_length": 1048576,
+      "inputTokenLimit": 1048576,
+      "outputTokenLimit": 65536,
+      "max_completion_tokens": 65536,
+      "thinking": {
+        "min": 128,
+        "max": 65535,
+        "dynamic_allowed": true,
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "audio",
+        "video"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ]
+    },
+    {
+      "id": "gemini-4-neon",
+      "object": "model",
+      "created": 1784000000,
+      "owned_by": "google",
+      "type": "google-ultra",
+      "display_name": "Gemini 4 Neon",
+      "name": "models/gemini-4-neon",
+      "version": "4.0",
+      "description": "Gemini 4 Neon (Google AI Ultra plan)",
+      "context_length": 1048576,
+      "inputTokenLimit": 1048576,
+      "outputTokenLimit": 65536,
+      "max_completion_tokens": 65536,
+      "thinking": {
+        "min": 128,
+        "max": 65535,
+        "dynamic_allowed": true,
+        "levels": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "audio",
+        "video"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ]
+    },
+    {
+      "id": "gemini-4-carbon",
+      "object": "model",
+      "created": 1784000000,
+      "owned_by": "google",
+      "type": "google-ultra",
+      "display_name": "Gemini 4 Carbon",
+      "name": "models/gemini-4-carbon",
+      "version": "4.0",
+      "description": "Gemini 4 Carbon (Google AI Ultra plan)",
+      "context_length": 1048576,
+      "inputTokenLimit": 1048576,
+      "outputTokenLimit": 65536,
+      "max_completion_tokens": 65536,
+      "thinking": {
+        "min": 128,
+        "max": 65535,
+        "dynamic_allowed": true,
+        "levels": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "audio",
+        "video"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ]
+    },
+    {
+      "id": "gemini-3.5-flash-lite",
+      "object": "model",
+      "created": 1782864000,
+      "owned_by": "google",
+      "type": "google-ultra",
+      "display_name": "Gemini 3.5 Flash Lite",
+      "name": "models/gemini-3.5-flash-lite",
+      "version": "3.5",
+      "description": "Gemini 3.5 Flash Lite (Google AI Ultra plan)",
+      "context_length": 1048576,
+      "inputTokenLimit": 1048576,
+      "outputTokenLimit": 65536,
+      "max_completion_tokens": 65536,
+      "thinking": {
+        "min": 128,
+        "max": 32768,
+        "dynamic_allowed": true,
+        "levels": [
+          "minimal",
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "audio",
+        "video"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ]
+    },
+    {
+      "id": "gemini-flash-lite-latest",
+      "object": "model",
+      "created": 1782864000,
+      "owned_by": "google",
+      "type": "google-ultra",
+      "display_name": "Gemini Flash-Lite Latest",
+      "name": "models/gemini-flash-lite-latest",
+      "version": "3.5",
+      "description": "Gemini Flash-Lite Latest (Google AI Ultra plan)",
+      "context_length": 1048576,
+      "inputTokenLimit": 1048576,
+      "outputTokenLimit": 65536,
+      "max_completion_tokens": 65536,
+      "thinking": {
+        "min": 128,
+        "max": 32768,
+        "dynamic_allowed": true,
+        "levels": [
+          "minimal",
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "supportedInputModalities": [
+        "text",
+        "image",
+        "audio",
+        "video"
+      ],
+      "supportedOutputModalities": [
+        "text"
+      ]
+    }
+  ],
+  "devin": [
+    {
+      "id": "glm-5-2",
+      "object": "model",
+      "created": 1757500000,
+      "owned_by": "devin",
+      "type": "devin",
+      "display_name": "GLM-5.2 High",
+      "description": "GLM-5.2 High - Free model via Devin CLI (200K context)",
+      "context_length": 200000,
+      "max_completion_tokens": 64000
+    },
+    {
+      "id": "glm-5-2-1m",
+      "object": "model",
+      "created": 1757500000,
+      "owned_by": "devin",
+      "type": "devin",
+      "display_name": "GLM-5.2 High 1M",
+      "description": "GLM-5.2 High 1M context - via Devin CLI",
+      "context_length": 1000000,
+      "max_completion_tokens": 64000
+    },
+    {
+      "id": "glm-5-2-max",
+      "object": "model",
+      "created": 1757500000,
+      "owned_by": "devin",
+      "type": "devin",
+      "display_name": "GLM-5.2 Max",
+      "description": "GLM-5.2 Max - via Devin CLI",
+      "context_length": 200000,
+      "max_completion_tokens": 64000
+    },
+    {
+      "id": "swe-1-7",
+      "object": "model",
+      "created": 1757500000,
+      "owned_by": "devin",
+      "type": "devin",
+      "display_name": "SWE-1.7 Max",
+      "description": "SWE-1.7 Max - Free model via Devin CLI (262K context)",
+      "context_length": 262000,
+      "max_completion_tokens": 64000
+    },
+    {
+      "id": "swe-1-7-medium",
+      "object": "model",
+      "created": 1757500000,
+      "owned_by": "devin",
+      "type": "devin",
+      "display_name": "SWE-1.7 Medium",
+      "description": "SWE-1.7 Medium - Free model via Devin CLI (262K context)",
+      "context_length": 262000,
+      "max_completion_tokens": 64000
+    },
+    {
+      "id": "swe-1-6",
+      "object": "model",
+      "created": 1757500000,
+      "owned_by": "devin",
+      "type": "devin",
+      "display_name": "SWE-1.6",
+      "description": "SWE-1.6 - Free model via Devin CLI (200K context)",
+      "context_length": 200000,
+      "max_completion_tokens": 64000
+    }
+  ],
   "qoder": [
     {
       "id": "qoder/auto",
@@ -6847,74 +7584,6 @@
         "TEXT",
         "IMAGE"
       ]
-    }
-  ],
-  "devin": [
-    {
-      "id": "glm-5-2",
-      "object": "model",
-      "created": 1757500000,
-      "owned_by": "devin",
-      "type": "devin",
-      "display_name": "GLM-5.2 High",
-      "description": "GLM-5.2 High - Free model via Devin CLI (200K context)",
-      "context_length": 200000,
-      "max_completion_tokens": 64000
-    },
-    {
-      "id": "glm-5-2-1m",
-      "object": "model",
-      "created": 1757500000,
-      "owned_by": "devin",
-      "type": "devin",
-      "display_name": "GLM-5.2 High 1M",
-      "description": "GLM-5.2 High 1M context - via Devin CLI",
-      "context_length": 1000000,
-      "max_completion_tokens": 64000
-    },
-    {
-      "id": "glm-5-2-max",
-      "object": "model",
-      "created": 1757500000,
-      "owned_by": "devin",
-      "type": "devin",
-      "display_name": "GLM-5.2 Max",
-      "description": "GLM-5.2 Max - via Devin CLI",
-      "context_length": 200000,
-      "max_completion_tokens": 64000
-    },
-    {
-      "id": "swe-1-7",
-      "object": "model",
-      "created": 1757500000,
-      "owned_by": "devin",
-      "type": "devin",
-      "display_name": "SWE-1.7 Max",
-      "description": "SWE-1.7 Max - Free model via Devin CLI (262K context)",
-      "context_length": 262000,
-      "max_completion_tokens": 64000
-    },
-    {
-      "id": "swe-1-7-medium",
-      "object": "model",
-      "created": 1757500000,
-      "owned_by": "devin",
-      "type": "devin",
-      "display_name": "SWE-1.7 Medium",
-      "description": "SWE-1.7 Medium - Free model via Devin CLI (262K context)",
-      "context_length": 262000,
-      "max_completion_tokens": 64000
-    },
-    {
-      "id": "swe-1-6",
-      "object": "model",
-      "created": 1757500000,
-      "owned_by": "devin",
-      "type": "devin",
-      "display_name": "SWE-1.6",
-      "description": "SWE-1.6 - Free model via Devin CLI (200K context)",
-      "context_length": 200000,
-      "max_completion_tokens": 64000
     }
   ]
 }
