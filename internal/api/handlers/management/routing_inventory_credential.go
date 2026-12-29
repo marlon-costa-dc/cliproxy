@@ -22,6 +22,7 @@ func routingInventoryCredential(route registry.RegisteredRouteSnapshot, auth *co
 	if auth == nil {
 		return report
 	}
+	report.AuthIndex = auth.EnsureIndex()
 	report.Revision = auth.RoutingCredentialRevision()
 	switch auth.AuthKind() {
 	case coreauth.AuthKindAPIKey:

@@ -193,6 +193,7 @@ type InventoryCredentialRef struct {
 
 type InventoryCredential struct {
 	Revision      string                 `json:"revision,omitempty"`
+	AuthIndex     string                 `json:"auth_index,omitempty"`
 	CredentialRef InventoryCredentialRef `json:"credential_ref"`
 	QuotaDomain   string                 `json:"quota_domain"`
 	Health        InventoryHealth        `json:"health"`
