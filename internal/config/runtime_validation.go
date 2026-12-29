@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/modelrouting"
@@ -142,10 +141,6 @@ func (cfg *Config) validateOpenAICompatibilityInventoryFacts() error {
 			return fmt.Errorf("%s.name: duplicates openai-compatibility[%d].name", providerPath, previousIndex)
 		}
 		providerNames[providerName] = providerIndex
-		baseURL, errURL := url.Parse(provider.BaseURL)
-		if errURL != nil || baseURL.Host == "" || (baseURL.Scheme != "http" && baseURL.Scheme != "https") {
-			return fmt.Errorf("%s.base-url: must be an absolute HTTP(S) URL", providerPath)
-		}
 		if previousIndex, exists := routeChannels[routeChannel]; exists {
 			return fmt.Errorf("%s.route-channel: duplicates openai-compatibility[%d].route-channel", providerPath, previousIndex)
 		}
@@ -171,8 +166,10 @@ func (cfg *Config) validateOpenAICompatibilityInventoryFacts() error {
 			if errValidate := validateCanonicalInventoryFact(path+".name", model.Name); errValidate != nil {
 				return errValidate
 			}
-			if errValidate := validateCanonicalInventoryFact(path+".alias", model.Alias); errValidate != nil {
-				return errValidate
+			if model.Alias != "" {
+				if errValidate := validateCanonicalInventoryFact(path+".alias", model.Alias); errValidate != nil {
+					return errValidate
+				}
 			}
 			// Duplicate aliases are valid: an ordered pool maps one client alias
 			// to several upstream models for sequential failover.

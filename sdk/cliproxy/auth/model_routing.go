@@ -696,7 +696,7 @@ func (m *Manager) routingCandidateKnownSelectable(ctx context.Context, candidate
 	eligibility := authSelectionEligibilityForRequest(ctx, opts)
 	now := time.Now()
 	for _, auth := range m.snapshotAuths() {
-		if auth == nil || executorKeyFromAuth(auth) != strings.ToLower(candidate.Channel) || !eligibility.allows(auth) {
+		if auth == nil || executorKeyFromAuth(auth) != strings.ToLower(candidate.Channel) || !eligibility.allows(auth, candidate.RuntimeModelID) {
 			continue
 		}
 		if !credentialAllowed(candidate.CredentialRefs, auth) {

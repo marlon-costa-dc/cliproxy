@@ -50,7 +50,7 @@ func (m *Manager) resolveOrderedCandidates(channel, requestedModel string) []Ord
 		return nil
 	}
 	rawTable := m.oauthModelAlias.Load()
-	table, _ := rawTable.(*oauthModelAliasTable)
+	table, _ := rawTable.(*OAuthModelAliasTable)
 	if table == nil || table.ordered == nil {
 		return nil
 	}
@@ -112,7 +112,7 @@ func resolveCandidateUpstreamModel(upstream string, requestResult thinking.Suffi
 // raw OAuthModelAlias map into an ordered candidate chain for one channel and
 // requested model without requiring a Manager.
 func compileOrderedCandidatesFromConfig(aliases map[string][]internalconfig.OAuthModelAlias, channel, requestedModel string) []OrderedCandidate {
-	table := compileOAuthModelAliasTable(aliases)
+	table := CompileOAuthModelAliasTable(aliases)
 	if table == nil || table.ordered == nil {
 		return nil
 	}

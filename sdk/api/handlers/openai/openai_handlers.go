@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/MoeForge/moego/json"
 	"github.com/MoeForge/moego/ojson"
@@ -69,7 +70,9 @@ func (h *OpenAIAPIHandler) Models() []map[string]any {
 func (h *OpenAIAPIHandler) OpenAIModels(c *gin.Context) {
 	if _, ok := c.Request.URL.Query()["client_version"]; ok {
 		clientVersion := c.Query("client_version")
-		body, errMarshal := codexmodels.MarshalCompact(h.codexClientModelsResponse(clientVersion))
+		catalog := h.codexClientModelsResponse(clientVersion)
+		h.ApplyDecisionsModelCapabilities(c, catalog, nil)
+		body, errMarshal := codexmodels.MarshalCompact(catalog)
 		if errMarshal != nil {
 			c.JSON(http.StatusInternalServerError, handlers.ErrorResponse{
 				Error: handlers.ErrorDetail{
@@ -1112,6 +1115,7 @@ func (h *OpenAIAPIHandler) handleStreamResult(c *gin.Context, flusher http.Flush
 			if errMsg.StatusCode > 0 {
 				status = errMsg.StatusCode
 			}
+			status, _ = h.ResolveCooldownStatusCode(status, errMsg.Error)
 			errText := http.StatusText(status)
 			if errMsg.Error != nil && errMsg.Error.Error() != "" {
 				errText = errMsg.Error.Error()
@@ -1232,6 +1236,39 @@ func openAIStreamErrorText(text string, status int) string {
 	return redactOpenAIStreamErrorText(strings.TrimSpace(text))
 }
 
+func sanitizeOpenAIErrorField(field string, value ojson.Result) (any, bool) {
+	switch field {
+	case "message":
+		return truncateOpenAIStreamErrorText(redactOpenAIStreamErrorText(value.String()), openAIStreamErrorMessageLimit), true
+	case "param", "type", "code", "plan_type", "appeal_url":
+		return truncateOpenAIStreamErrorText(redactOpenAIStreamErrorText(value.String()), openAIStreamErrorFieldLimit), true
+	case "retryable":
+		if value.Type == ojson.True || value.Type == ojson.False {
+			return value.Bool(), true
+		}
+		return nil, false
+	case "resets_at", "resets_in_seconds", "reset_seconds":
+		if value.Type == ojson.Number {
+			if n := value.Int(); n >= 0 {
+				return n, true
+			}
+		}
+		return nil, false
+	case "reset_time":
+		if value.Type == ojson.String {
+			if d, err := time.ParseDuration(strings.TrimSpace(value.String())); err == nil && d >= 0 {
+				return d.String(), true
+			}
+		}
+		return nil, false
+	case "headers", "details":
+		return value.Value(), true
+	}
+	return nil, false
+}
+
+var openAIErrorFields = []string{"type", "code", "message", "param", "plan_type", "appeal_url", "headers", "details", "retryable", "resets_at", "resets_in_seconds", "reset_seconds", "reset_time"}
+
 func sanitizeOpenAIStreamJSON(text string, status int) string {
 	root := ojson.Parse(text)
 	errorNode := root.Get("error")
@@ -1241,16 +1278,16 @@ func sanitizeOpenAIStreamJSON(text string, status int) string {
 	if errorNode.Exists() && errorNode.IsObject() {
 		safe := []byte(`{"error":{}}`)
 		copied := false
-		for _, field := range []string{"type", "code", "message", "param"} {
+		for _, field := range openAIErrorFields {
 			value := errorNode.Get(field)
 			if !value.Exists() || value.Type == ojson.Null {
 				continue
 			}
-			limit := openAIStreamErrorFieldLimit
-			if field == "message" {
-				limit = openAIStreamErrorMessageLimit
+			normalized, ok := sanitizeOpenAIErrorField(field, value)
+			if !ok {
+				continue
 			}
-			safe, _ = ojson.SetBytes(safe, "error."+field, truncateOpenAIStreamErrorText(redactOpenAIStreamErrorText(value.String()), limit))
+			safe, _ = ojson.SetBytes(safe, "error."+field, normalized)
 			copied = true
 		}
 		if copied {
@@ -1260,16 +1297,16 @@ func sanitizeOpenAIStreamJSON(text string, status int) string {
 
 	safe := []byte(`{"type":"error"}`)
 	copied := false
-	for _, field := range []string{"code", "message", "param"} {
+	for _, field := range openAIErrorFields {
 		value := root.Get(field)
 		if !value.Exists() || value.Type == ojson.Null {
 			continue
 		}
-		limit := openAIStreamErrorFieldLimit
-		if field == "message" {
-			limit = openAIStreamErrorMessageLimit
+		normalized, ok := sanitizeOpenAIErrorField(field, value)
+		if !ok {
+			continue
 		}
-		safe, _ = ojson.SetBytes(safe, field, truncateOpenAIStreamErrorText(redactOpenAIStreamErrorText(value.String()), limit))
+		safe, _ = ojson.SetBytes(safe, field, normalized)
 		copied = true
 	}
 	if copied {

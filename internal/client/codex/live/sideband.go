@@ -357,9 +357,9 @@ func (h *Handler) HandleSideband(c *gin.Context) {
 
 	ctx := context.WithValue(c.Request.Context(), "gin", c)
 	ctx = coreexecutor.WithDownstreamWebsocket(ctx)
-	ctx = handlers.EnrichContextWithSessionHierarchy(ctx, c.Request.Header, nil, map[string]any{
+	ctx = handlers.EnrichContextWithSessionHierarchy(ctx, c.Request.Header, nil, liveSelectionMetadata(c, map[string]any{
 		coreexecutor.ExecutionSessionMetadataKey: session.callID,
-	})
+	}))
 	if session.sessionID != "" {
 		meta := logging.GetClientRequestMetadata(ctx)
 		meta.SessionID = session.sessionID
@@ -380,10 +380,10 @@ func (h *Handler) HandleSideband(c *gin.Context) {
 	} else {
 		selectionOpts := coreexecutor.Options{
 			Headers: liveSelectionHeaders(c),
-			Metadata: map[string]any{
+			Metadata: liveSelectionMetadata(c, map[string]any{
 				coreexecutor.PinnedAuthMetadataKey:       session.authID,
 				coreexecutor.ExecutionSessionMetadataKey: callID,
-			},
+			}),
 		}
 		selection, selected, errSelect = h.selectOAuth(ctx, session.model, selectionOpts)
 	}
@@ -450,11 +450,20 @@ func (h *Handler) HandleSideband(c *gin.Context) {
 	}
 
 	upstream, handshakeResponse, errDial := dialUpstream(selected)
-	if errDial != nil && selection != nil && handshakeResponse != nil && handshakeResponse.StatusCode == http.StatusUnauthorized {
-		h.authManager.ReportHomeUnauthorized(ctx, selected, "codex", session.model)
-	}
 	if errDial != nil {
-		handleSidebandDialError(c, ctx, runtimeConfig, handshakeResponse, errDial)
+		handshakeStatus := clienterror.HTTPStatusFromErrorOr(errDial, http.StatusBadGateway)
+		if handshakeResponse != nil && handshakeResponse.StatusCode > 0 {
+			handshakeStatus = handshakeResponse.StatusCode
+		}
+		responseBody := handleSidebandDialError(c, ctx, runtimeConfig, handshakeResponse, errDial)
+		if selection != nil && handshakeStatus == http.StatusUnauthorized {
+			diagnosticBody := responseBody
+			if len(diagnosticBody) == 0 {
+				diagnosticBody = []byte(errDial.Error())
+			}
+			h.authManager.ReportHomeUnauthorized(liveResponseContext(ctx, handshakeResponse, upstreamURL), selected, "codex", session.model, diagnosticBody)
+			log.WithField("status", handshakeStatus).Warnf("codex live sideband upstream handshake failed: %s", logging.SafeDiagnosticForLog(string(diagnosticBody)))
+		}
 		return
 	}
 	if handshakeResponse != nil {
@@ -571,41 +580,44 @@ func callIDFromLocation(location string) string {
 	return callID
 }
 
-func handleSidebandDialError(c *gin.Context, ctx context.Context, cfg *config.Config, response *http.Response, errDial error) {
+func handleSidebandDialError(c *gin.Context, ctx context.Context, cfg *config.Config, response *http.Response, errDial error) []byte {
 	status := clienterror.HTTPStatusFromErrorOr(errDial, http.StatusBadGateway)
+	var responseBody []byte
 	if response != nil {
 		if response.StatusCode > 0 {
 			status = response.StatusCode
 		}
 		copyRealtimeHandshakeHeaders(c.Writer.Header(), response.Header)
 		helps.RecordAPIWebsocketHandshake(ctx, cfg, response.StatusCode, callResponseHeaders(response.Header))
-		if status == http.StatusUnauthorized {
-			contentType := response.Header.Get("Content-Type")
-			var body []byte
-			if response.Body != nil {
-				// Forward the bytes already received even when the read ends in an
-				// error: the client must see the upstream unauthorized body.
-				body, _ = readLimitedBody(response.Body)
-				helps.AppendAPIWebsocketBody(ctx, cfg, body)
-				if errClose := response.Body.Close(); errClose != nil {
-					log.Errorf("codex live sideband: close rejected handshake body error: %v", errClose)
-				}
-			}
-			helps.RecordAPIWebsocketError(ctx, cfg, "dial", errDial)
-			c.Data(status, contentType, body)
-			return
-		}
 		if response.Body != nil {
-			body, _ := readLimitedBody(response.Body)
-			helps.AppendAPIWebsocketBody(ctx, cfg, body)
+			var errRead error
+			responseBody, errRead = readLimitedBody(response.Body)
+			if errRead != nil {
+				log.Errorf("codex live sideband: read rejected handshake body error: %v", errRead)
+			}
+			helps.AppendAPIWebsocketResponse(ctx, cfg, responseBody)
 			if errClose := response.Body.Close(); errClose != nil {
 				log.Errorf("codex live sideband: close rejected handshake body error: %v", errClose)
 			}
 		}
 	}
 	helps.RecordAPIWebsocketError(ctx, cfg, "dial", errDial)
+	if response != nil && response.StatusCode == http.StatusUnauthorized {
+		if contentType := response.Header.Get("Content-Type"); contentType != "" {
+			c.Header("Content-Type", contentType)
+		}
+		c.Status(response.StatusCode)
+		if len(responseBody) > 0 {
+			if _, errWrite := c.Writer.Write(responseBody); errWrite != nil {
+				log.WithError(errWrite).Warn("codex live sideband: write rejected handshake body failed")
+			}
+		}
+		return responseBody
+	}
 	writeLiveError(c, status, "Codex live sideband upstream unavailable")
+	return nil
 }
+
 func websocketCloseFunc(name string, conn *websocket.Conn) func() error {
 	var once sync.Once
 	var closeErr error

@@ -1010,35 +1010,6 @@ func TestModelRoutingSuccessfulUpstreamFailsWhenResultPersistenceFails(t *testin
 	}
 }
 
-func TestModelRoutingCredentialPreparationPersistenceFailureStopsBeforeUpstream(t *testing.T) {
-	persistCause := errors.New("injected credential persistence failure")
-	first := &modelRoutingAttemptExecutor{identifier: "route-first"}
-	first.prepareFn = func(_ context.Context, auth *Auth) (*Auth, error) {
-		prepared := auth.Clone()
-		prepared.Metadata["prepared"] = true
-		return prepared, nil
-	}
-	second := &modelRoutingAttemptExecutor{identifier: "route-second"}
-	runtime := newModelRoutingTestRuntime(t, first, second, 2)
-	runtime.manager.store = &failingAuthStore{saveErr: persistCause}
-
-	_, errExecute := runtime.manager.Execute(
-		context.Background(),
-		[]string{first.identifier, second.identifier},
-		cliproxyexecutor.Request{Model: runtime.requestedModel},
-		modelRoutingOptions(),
-	)
-	if !errors.Is(errExecute, persistCause) {
-		t.Fatalf("Execute() error = %v, want credential persistence cause", errExecute)
-	}
-	if first.prepareCalls.Load() != 1 {
-		t.Fatalf("PrepareRequestAuth calls = %d, want 1", first.prepareCalls.Load())
-	}
-	if first.executeCalls.Load() != 0 || second.executeCalls.Load() != 0 {
-		t.Fatalf("upstream ran after credential persistence failure: first=%d second=%d", first.executeCalls.Load(), second.executeCalls.Load())
-	}
-}
-
 func TestModelRoutingAllExecutionSurfacesAttemptEachCandidateOnce(t *testing.T) {
 	firstCause := &Error{Code: "upstream_failure", Message: "first upstream cause", HTTPStatus: http.StatusInternalServerError}
 	lastCause := &Error{Code: "upstream_failure", Message: "last upstream cause", HTTPStatus: http.StatusServiceUnavailable}

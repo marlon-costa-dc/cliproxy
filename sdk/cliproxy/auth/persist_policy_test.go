@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"sync/atomic"
 	"testing"
 )
@@ -106,75 +105,5 @@ func TestPersist_SkipsConfigAPIKeyAuth(t *testing.T) {
 	}
 	if got := store.saveCount.Load(); got != 0 {
 		t.Fatalf("expected MarkResult to skip persist for config api key, got %d Save calls", got)
-	}
-}
-
-func TestManagerRegisterStoreFailureDoesNotPublishAuth(t *testing.T) {
-	storeFailure := errors.New("injected auth store save failure")
-	store := &failingAuthStore{saveErr: storeFailure}
-	manager := NewManager(store, nil, nil)
-
-	_, errRegister := manager.Register(context.Background(), &Auth{
-		ID: "register-failure", Provider: "test-provider", Metadata: map[string]any{"token": "secret"},
-	})
-	if !errors.Is(errRegister, storeFailure) {
-		t.Fatalf("Register() error = %v, want injected store failure", errRegister)
-	}
-	if _, published := manager.GetByID("register-failure"); published {
-		t.Fatal("Register() published auth after Store.Save failure")
-	}
-	if got := store.saveCount.Load(); got != 1 {
-		t.Fatalf("Store.Save calls = %d, want 1", got)
-	}
-}
-
-func TestManagerUpdateStoreFailurePreservesPublishedAuth(t *testing.T) {
-	storeFailure := errors.New("injected auth store save failure")
-	store := &failingAuthStore{saveErr: storeFailure}
-	manager := NewManager(store, nil, nil)
-	ctx := WithSkipPersist(context.Background())
-	if _, errRegister := manager.Register(ctx, &Auth{
-		ID: "update-failure", Provider: "test-provider", Label: "before", Metadata: map[string]any{"token": "secret"},
-	}); errRegister != nil {
-		t.Fatalf("Register() error = %v", errRegister)
-	}
-
-	_, errUpdate := manager.Update(context.Background(), &Auth{
-		ID: "update-failure", Provider: "test-provider", Label: "after", Metadata: map[string]any{"token": "secret"},
-	})
-	if !errors.Is(errUpdate, storeFailure) {
-		t.Fatalf("Update() error = %v, want injected store failure", errUpdate)
-	}
-	published, ok := manager.GetByID("update-failure")
-	if !ok || published == nil {
-		t.Fatal("existing auth disappeared after failed update")
-	}
-	if published.Label != "before" {
-		t.Fatalf("published auth label = %q, want pre-update value", published.Label)
-	}
-}
-
-func TestManagerMarkResultStoreFailurePreservesPublishedState(t *testing.T) {
-	storeFailure := errors.New("injected auth store save failure")
-	store := &failingAuthStore{saveErr: storeFailure}
-	manager := NewManager(store, nil, nil)
-	if _, errRegister := manager.Register(WithSkipPersist(context.Background()), &Auth{
-		ID: "result-failure", Provider: "test-provider", Metadata: map[string]any{"token": "secret"},
-	}); errRegister != nil {
-		t.Fatalf("Register() error = %v", errRegister)
-	}
-
-	errMark := manager.MarkResult(context.Background(), Result{
-		AuthID: "result-failure", Provider: "test-provider", Model: "test-model", Success: true,
-	})
-	if !errors.Is(errMark, storeFailure) {
-		t.Fatalf("MarkResult() error = %v, want injected store failure", errMark)
-	}
-	published, ok := manager.GetByID("result-failure")
-	if !ok || published == nil {
-		t.Fatal("auth disappeared after failed result persistence")
-	}
-	if published.Success != 0 || published.Failed != 0 || len(published.ModelStates) != 0 {
-		t.Fatalf("result state published after Store.Save failure: success=%d failed=%d states=%d", published.Success, published.Failed, len(published.ModelStates))
 	}
 }

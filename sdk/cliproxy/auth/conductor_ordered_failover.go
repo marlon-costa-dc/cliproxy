@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/clienterror"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	cliproxyexecutor "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/executor"
 	log "github.com/sirupsen/logrus"
 )
@@ -310,6 +311,17 @@ func (m *Manager) orderedCandidateChainForRequest(providers []string, req clipro
 	requestedModel := strings.TrimSpace(authSelectionModelFromOptions(opts, req.Model))
 	if requestedModel == "" {
 		return nil
+	}
+	// When the alias is already published as a per-auth route, each credential
+	// resolves it against its own catalog; a global ordered chain would pin the
+	// first upstream model across credentials that serve different ones.
+	for _, auth := range m.List() {
+		if auth == nil {
+			continue
+		}
+		if route := registry.GetGlobalRegistry().LookupClientModelRoute(auth.ID, requestedModel); route.SourceModelID != "" {
+			return nil
+		}
 	}
 	// The chain is channel-scoped. Use the first provider's channel mapping —
 	// cross-channel ordered pools are not part of ai-hub-ollw's contract.
