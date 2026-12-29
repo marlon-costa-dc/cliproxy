@@ -1184,7 +1184,6 @@ func (e *CodexWebsocketsExecutor) streamCodexDuplex(
 			if eventType == "response.completed" || eventType == "response.done" || eventType == "response.incomplete" {
 				terminalBusinessRejection = false
 				metadataMu.Lock()
-				firstResponse = false
 				responseActive = false
 				automaticActive = false
 				terminalDeliveryPending = true
