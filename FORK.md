@@ -46,6 +46,15 @@ Quota cooldown remains a quota fact.
 ## Named fork deltas retained on v8.1.40
 
 Every retained delta has an active consumer; everything else follows upstream.
+The upstream official repository is the only base. The former CLIProxyAPIPlus
+base is no longer maintained here and remains only as a reference source.
+
+Removed Plus-only providers with no account and no consumer: Kiro, Cursor,
+CodeBuddy, GitLab, iFlow, Qoder, ZAI, Amp, the legacy Gemini/Gemini CLI auth
+and translators, and the separate `github-copilot` provider (the official
+`copilot` provider remains). The code stays in the Git history.
+
+Retained deltas:
 
 - DataCosmos route publication contract (`PUT /v8dc/management/routing/config.yaml`
   and `GET /v8dc/management/routing/model-inventory`); consumer: AI Hub model
@@ -60,3 +69,11 @@ Every retained delta has an active consumer; everything else follows upstream.
 - Provider behavior required by the installed consumers (including streaming
   empty-completion handling and the provider adapters still projected by
   AI Hub).
+
+Adjustment rule: use upstream functionality and configuration first. Fork code
+exists only for a capability absent from upstream that has an active consumer;
+anything expressible in configuration or a plugin must not be coded in the fork.
+Every delta above is named with its consumer and is deleted when the official
+code provides the same behavior. Plugin-capability improvements are proposed
+upstream through `contrib/` branches before any fork-only implementation.
+

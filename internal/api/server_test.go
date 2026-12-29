@@ -1863,36 +1863,6 @@ func TestManagementAmpRoutesRegistered(t *testing.T) {
 	}
 }
 
-func TestPlusServerModulesCallbacksAndCompatibilityRoutesRegistered(t *testing.T) {
-	t.Setenv("MANAGEMENT_PASSWORD", "test-management-key")
-
-	server := newTestServer(t)
-	routes := make(map[string]struct{})
-	for _, route := range server.engine.Routes() {
-		routes[route.Method+" "+route.Path] = struct{}{}
-	}
-
-	expected := []string{
-		"POST /api/internal",
-		"GET /auth/*path",
-		"POST /api/provider/:provider/v1/messages",
-		"GET /v0/oauth/kiro",
-		"GET /v0/oauth/kiro/start",
-		"POST /v0/oauth/kiro/import",
-		"GET /gitlab/callback",
-		"GET /google/callback",
-		"GET /kiro/callback",
-		"GET /iflow/callback",
-		"POST /api/event_logging/batch",
-		"GET /v0/management/copilot-quota",
-	}
-	for _, route := range expected {
-		if _, ok := routes[route]; !ok {
-			t.Errorf("missing Plus compatibility route %s", route)
-		}
-	}
-}
-
 func TestVideosRoutesKeepXAINativeAndExposeOpenAIPrefix(t *testing.T) {
 	server := newTestServer(t)
 

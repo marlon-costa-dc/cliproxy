@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/watcher"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/wsrelay"
@@ -449,7 +448,6 @@ func (s *Service) prepareCoreAuthForModelRegistration(ctx context.Context, auth 
 		current, ok := s.coreManager.GetByID(auth.ID)
 		if !ok || current.Disabled {
 			GlobalModelRegistry().UnregisterClient(auth.ID)
-			helps.DeleteCursorRoutingModels(auth.ID)
 			regEpoch := auth.RegistrationEpoch
 			if ok && current != nil {
 				regEpoch = current.RegistrationEpoch
@@ -498,7 +496,6 @@ func (s *Service) updateCoreAuthForModelRegistration(ctx context.Context, existi
 		current, ok := s.coreManager.GetByID(auth.ID)
 		if !ok || current.Disabled {
 			GlobalModelRegistry().UnregisterClient(auth.ID)
-			helps.DeleteCursorRoutingModels(auth.ID)
 			regEpoch := auth.RegistrationEpoch
 			if regEpoch == 0 {
 				regEpoch = existing.RegistrationEpoch
@@ -712,7 +709,6 @@ func (s *Service) applyCoreAuthRemoval(ctx context.Context, id string) {
 	s.coreManager.Remove(ctx, id)
 	GlobalModelRegistry().UnregisterClient(id)
 	s.cancelStaleAntigravityProbes(id)
-	helps.DeleteCursorRoutingModels(id)
 	s.clearAntigravityPublishedSnapshotForAuth(id, existingRegistration, true)
 	if strings.EqualFold(provider, "codex") {
 		executor.CloseCodexWebsocketSessionsForAuthID(id, "auth_removed")

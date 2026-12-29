@@ -21,9 +21,6 @@ import (
 	managementHandlers "github.com/router-for-me/CLIProxyAPI/v8/internal/api/handlers/management"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/api/handlers/managementv8"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/api/middleware"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/api/modules"
-	ampmodule "github.com/router-for-me/CLIProxyAPI/v8/internal/api/modules/amp"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/kiro"
 	codexlive "github.com/router-for-me/CLIProxyAPI/v8/internal/client/codex/live"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/client/musecode"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
@@ -94,9 +91,6 @@ type Server struct {
 	// management handler
 	mgmt   *managementHandlers.Handler
 	mgmtV8 *managementv8.Handler
-
-	// ampModule owns fork-maintained Amp routing and configuration reload behavior.
-	ampModule *ampmodule.AmpModule
 
 	// pluginHost owns dynamic plugin Management API route dispatch.
 	pluginHost *pluginhost.Host
@@ -284,19 +278,6 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
 	if optionState.routingPublisher != nil {
 		s.registerRoutingManagement(optionState.routingPublisher)
 	}
-
-	s.ampModule = ampmodule.NewLegacy(accessManager, AuthMiddleware(accessManager))
-	moduleContext := modules.Context{
-		Engine:         engine,
-		BaseHandler:    s.handlers,
-		Config:         cfg,
-		AuthMiddleware: AuthMiddleware(accessManager),
-	}
-	if errRegisterModule := modules.RegisterModule(moduleContext, s.ampModule); errRegisterModule != nil {
-		log.Errorf("failed to register Amp module: %v", errRegisterModule)
-	}
-
-	kiro.NewOAuthWebHandler(cfg).RegisterRoutes(engine)
 
 	// Apply additional router configurators from options
 	if optionState.routerConfigurator != nil {

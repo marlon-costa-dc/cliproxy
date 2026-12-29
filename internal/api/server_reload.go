@@ -105,12 +105,6 @@ func (s *Server) UpdateClientsContext(ctx context.Context, cfg *config.Config) b
 		internalusage.SetStatisticsEnabled(cfg.UsageStatisticsEnabled)
 		redisqueue.SetUsageStatisticsEnabled(cfg.UsageStatisticsEnabled)
 	}
-	if s.ampModule != nil {
-		if errAmp := s.ampModule.OnConfigUpdated(cfg); errAmp != nil {
-			log.WithError(errAmp).Error("failed to update Amp module configuration")
-		}
-	}
-
 	if oldCfg == nil || oldCfg.RedisUsageQueueRetentionSeconds != cfg.RedisUsageQueueRetentionSeconds {
 		redisqueue.SetRetentionSeconds(cfg.RedisUsageQueueRetentionSeconds)
 	}

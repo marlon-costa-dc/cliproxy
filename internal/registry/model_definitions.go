@@ -40,7 +40,6 @@ type staticModelsJSON struct {
 	GeminiCLI   []*ModelInfo `json:"gemini-cli"`
 	AIStudio    []*ModelInfo `json:"aistudio"`
 	Kimi        []*ModelInfo `json:"kimi"`
-	Qoder       []*ModelInfo `json:"qoder"`
 	Antigravity []*ModelInfo `json:"antigravity"`
 	XAI         []*ModelInfo `json:"xai"`
 	Devin       []*ModelInfo `json:"devin"`
@@ -596,22 +595,14 @@ func staticModelDefinitionsByChannel(channel string) []*ModelInfo {
 		return data.Gemini
 	case "vertex":
 		return GetGeminiVertexModels()
-	case "gemini-cli":
-		return GetGeminiCLIModels()
 	case "aistudio":
 		return data.AIStudio
 	case "codex":
 		return WithCodexBuiltins(data.CodexPro)
 	case "kimi", "kimi-ai", "kimi.ai", "kimi.com":
 		return GetKimiModels()
-	case "github-copilot":
-		return GetGitHubCopilotModels()
-	case "kiro":
-		return GetKiroModels()
 	case "kilo":
 		return GetKiloModels()
-	case "amazonq":
-		return GetAmazonQModels()
 	case "antigravity":
 		return data.Antigravity
 	case "xai", "x-ai", "grok":
@@ -622,8 +613,6 @@ func staticModelDefinitionsByChannel(channel string) []*ModelInfo {
 		return devinModelDefinitions()
 	case "meta", "muse":
 		return data.Meta
-	case "qoder":
-		return GetQoderModels()
 	case "google-ultra":
 		return GetGoogleUltraModels()
 	default:
@@ -840,7 +829,6 @@ func lookupStaticModelInfo(modelID string, additionalCatalog []*ModelInfo) *Mode
 		data.XAI,
 		data.Meta,
 		data.Copilot,
-		data.Qoder,
 		data.GoogleUltra,
 		// Keep the existing lookup order for bare IDs shared with independent catalogs.
 		additionalCatalog,
@@ -1238,144 +1226,6 @@ func GetGitHubCopilotModels() []*ModelInfo {
 	}...)
 }
 
-// GetKiroModels returns Kiro-hosted fallback model definitions.
-//
-// Dynamic Kiro discovery remains the primary source of truth. This small
-// fallback set mirrors the built-in Kiro OAuth aliases and prevents a valid
-// Kiro auth from registering zero models when model discovery is temporarily
-// unavailable.
-func GetKiroModels() []*ModelInfo {
-	now := int64(1732752000) // 2024-11-27
-	endpoints := []string{modelrouting.ProtocolOpenAIChat, modelrouting.ProtocolAnthropicMessages}
-	entries := []struct {
-		id          string
-		displayName string
-		description string
-	}{
-		{
-			id:          "kiro-claude-sonnet-4-6",
-			displayName: "Claude Sonnet 4.6",
-			description: "Claude Sonnet 4.6 via Kiro",
-		},
-		{
-			id:          "kiro-claude-sonnet-4-5",
-			displayName: "Claude Sonnet 4.5",
-			description: "Claude Sonnet 4.5 via Kiro",
-		},
-		{
-			id:          "kiro-claude-sonnet-4",
-			displayName: "Claude Sonnet 4",
-			description: "Claude Sonnet 4 via Kiro",
-		},
-		{
-			id:          "kiro-claude-opus-4-7",
-			displayName: "Claude Opus 4.7",
-			description: "Claude Opus 4.7 via Kiro",
-		},
-		{
-			id:          "kiro-claude-opus-4-6",
-			displayName: "Claude Opus 4.6",
-			description: "Claude Opus 4.6 via Kiro",
-		},
-		{
-			id:          "kiro-claude-opus-4-5",
-			displayName: "Claude Opus 4.5",
-			description: "Claude Opus 4.5 via Kiro",
-		},
-		{
-			id:          "kiro-claude-haiku-4-5",
-			displayName: "Claude Haiku 4.5",
-			description: "Claude Haiku 4.5 via Kiro",
-		},
-	}
-
-	models := make([]*ModelInfo, 0, len(entries))
-	for _, entry := range entries {
-		models = append(models, &ModelInfo{
-			ID:                  entry.id,
-			Object:              "model",
-			Created:             now,
-			OwnedBy:             "kiro",
-			Type:                "kiro",
-			DisplayName:         entry.displayName,
-			Description:         entry.description,
-			ContextLength:       200000,
-			MaxCompletionTokens: 64000,
-			Protocols:           endpoints,
-			Thinking:            cloneThinkingSupport(DefaultKiroThinkingSupport),
-		})
-	}
-	return models
-}
-
-// GetAmazonQModels returns the Amazon Q (AWS CodeWhisperer) model definitions.
-// These models use the same API as Kiro and share the same executor.
-func GetAmazonQModels() []*ModelInfo {
-	return []*ModelInfo{
-		{
-			ID:                  "amazonq-auto",
-			Object:              "model",
-			Created:             1732752000,
-			OwnedBy:             "aws",
-			Type:                "kiro", // Uses Kiro executor - same API
-			DisplayName:         "Amazon Q Auto",
-			Description:         "Automatic model selection by Amazon Q",
-			ContextLength:       200000,
-			MaxCompletionTokens: 64000,
-		},
-		{
-			ID:                  "amazonq-claude-opus-4.5",
-			Object:              "model",
-			Created:             1732752000,
-			OwnedBy:             "aws",
-			Type:                "kiro",
-			DisplayName:         "Amazon Q Claude Opus 4.5",
-			Description:         "Claude Opus 4.5 via Amazon Q (2.2x credit)",
-			ContextLength:       200000,
-			MaxCompletionTokens: 64000,
-		},
-		{
-			ID:                  "amazonq-claude-sonnet-4.5",
-			Object:              "model",
-			Created:             1732752000,
-			OwnedBy:             "aws",
-			Type:                "kiro",
-			DisplayName:         "Amazon Q Claude Sonnet 4.5",
-			Description:         "Claude Sonnet 4.5 via Amazon Q (1.3x credit)",
-			ContextLength:       200000,
-			MaxCompletionTokens: 64000,
-		},
-		{
-			ID:                  "amazonq-claude-sonnet-4",
-			Object:              "model",
-			Created:             1732752000,
-			OwnedBy:             "aws",
-			Type:                "kiro",
-			DisplayName:         "Amazon Q Claude Sonnet 4",
-			Description:         "Claude Sonnet 4 via Amazon Q (1.3x credit)",
-			ContextLength:       200000,
-			MaxCompletionTokens: 64000,
-		},
-		{
-			ID:                  "amazonq-claude-haiku-4.5",
-			Object:              "model",
-			Created:             1732752000,
-			OwnedBy:             "aws",
-			Type:                "kiro",
-			DisplayName:         "Amazon Q Claude Haiku 4.5",
-			Description:         "Claude Haiku 4.5 via Amazon Q (0.4x credit)",
-			ContextLength:       200000,
-			MaxCompletionTokens: 64000,
-		},
-	}
-}
-
-// GetQoderModels returns the Qoder model definitions.
-func GetQoderModels() []*ModelInfo {
-	return cloneModelInfos(getModels().Qoder)
-}
-
-// claudeFamilyModelIDs returns the catalog IDs a Claude model variant may belong
 // to: without a "[...]" context suffix, then also without a "-YYYYMMDD" date.
 func claudeFamilyModelIDs(modelID string) []string {
 	if !strings.HasPrefix(modelID, "claude-") {

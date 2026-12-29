@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/api"
-	kiroauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/kiro"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/home"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/redisqueue"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
@@ -89,7 +88,6 @@ func (s *Service) Run(ctx context.Context) error {
 	}
 
 	s.applyRetryConfig(cfg)
-	applyKiroRuntimeConfig(cfg)
 	s.configureCooldownStateStore(cfg)
 
 	s.registerPluginAuthParser()
@@ -272,13 +270,6 @@ func (s *Service) Run(ctx context.Context) error {
 	case errServer := <-s.serverErr:
 		return errServer
 	}
-}
-
-func applyKiroRuntimeConfig(cfg *config.Config) {
-	kiroauth.InitRateLimiterConfig(cfg)
-	kiroauth.InitSystemPromptInjectConfig(cfg)
-	kiroauth.InitTruncationDetectorConfig(cfg)
-	kiroauth.InitExtractThinkingTagConfig(cfg)
 }
 
 func (s *Service) applyUsageStatisticsConfig(cfg *config.Config) {

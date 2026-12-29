@@ -455,7 +455,7 @@ func isOpenAIFamily(provider string) bool {
 
 func isKnownProviderFamily(provider string) bool {
 	switch provider {
-	case "gemini", "gemini-cli", "antigravity", "claude", "openai", "openai-response", "codex", "kimi", "kimi-ai", "kimi.ai", "kimi.com", "xai", "interactions", "devin", "codebuddy", "github-copilot", "cursor", "gitlab", "iflow", "kilo", "kiro", "qoder":
+	case "gemini", "gemini-cli", "antigravity", "claude", "openai", "openai-response", "codex", "kimi", "kimi-ai", "kimi.ai", "kimi.com", "xai", "interactions", "devin", "kilo":
 		return true
 	default:
 		return false

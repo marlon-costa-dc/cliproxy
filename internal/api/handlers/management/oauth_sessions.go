@@ -722,22 +722,7 @@ func NormalizeOAuthProvider(provider string) (string, error) {
 	if name := sdkAuth.OAuthSessionProvider(provider); name != "" {
 		return name, nil
 	}
-	switch strings.ToLower(strings.TrimSpace(provider)) {
-	case "gitlab":
-		return "gitlab", nil
-	case "gemini", "google":
-		return "gemini", nil
-	case "z.ai", "zai":
-		return "zai", nil
-	case "kiro":
-		return "kiro", nil
-	case "github":
-		return "github", nil
-	case "iflow":
-		return "iflow", nil
-	default:
-		return "", errUnsupportedOAuthFlow
-	}
+	return "", errUnsupportedOAuthFlow
 }
 
 func NormalizeOAuthCallbackProvider(provider string) (string, error) {

@@ -8,7 +8,6 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/constant"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/modelcatalog/publication"
@@ -418,20 +417,8 @@ func (s *Service) registerExecutorForAuth(a *coreauth.Auth, forceReplace bool) {
 		s.registerExecutor(executor.NewClaudeExecutor(cfg))
 	case "kimi", "kimi-ai", "kimi.ai", "kimi.com":
 		s.registerExecutor(executor.NewKimiExecutor(cfg))
-	case "kiro":
-		s.registerExecutor(executor.NewKiroExecutor(cfg))
 	case "kilo":
 		s.registerExecutor(executor.NewKiloExecutor(cfg))
-	case "cursor":
-		s.registerExecutor(executor.NewCursorExecutor(cfg))
-	case "github-copilot":
-		s.registerExecutor(executor.NewGitHubCopilotExecutor(cfg))
-	case "codebuddy":
-		s.registerExecutor(executor.NewCodeBuddyExecutor(cfg))
-	case "gitlab":
-		s.registerExecutor(executor.NewGitLabExecutor(cfg))
-	case "qoder":
-		s.registerExecutor(executor.NewQoderExecutor(cfg))
 	case "opencode":
 		s.registerExecutor(executor.NewOpenCodeExecutor("opencode"))
 	case "opencode-go":
@@ -645,9 +632,6 @@ func (s *Service) unregisterModelsForAuthFenced(a *coreauth.Auth, fence modelReg
 	if !fence.publishUnregister(s, a.ID) {
 		log.WithFields(log.Fields{"auth_id": a.ID}).Warnf("model unregistration for auth %s was superseded during computation; discarded the stale removal instead of deleting the latest auth state", a.ID)
 		return false
-	}
-	if strings.EqualFold(a.Provider, "cursor") {
-		helps.DeleteCursorRoutingModels(a.ID)
 	}
 	return true
 }

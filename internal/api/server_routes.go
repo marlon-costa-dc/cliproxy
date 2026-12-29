@@ -228,26 +228,6 @@ func (s *Server) setupRoutes() {
 		c.String(http.StatusOK, oauthCallbackSuccessHTML)
 	})
 
-	registerOAuthCallback := func(path, provider string) {
-		s.engine.GET(path, func(c *gin.Context) {
-			code := c.Query("code")
-			state := c.Query("state")
-			errStr := c.Query("error")
-			if errStr == "" {
-				errStr = c.Query("error_description")
-			}
-			if state != "" {
-				_, _ = managementHandlers.WriteOAuthCallbackFileForPendingSession(s.cfg.AuthDir, provider, state, code, errStr)
-			}
-			c.Header("Content-Type", "text/html; charset=utf-8")
-			c.String(http.StatusOK, oauthCallbackSuccessHTML)
-		})
-	}
-	registerOAuthCallback("/gitlab/callback", "gitlab")
-	registerOAuthCallback("/google/callback", "gemini")
-	registerOAuthCallback("/kiro/callback", "kiro")
-	registerOAuthCallback("/iflow/callback", "iflow")
-
 	s.engine.GET("/google-ultra/callback", func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		code := strings.TrimSpace(c.Query("code"))

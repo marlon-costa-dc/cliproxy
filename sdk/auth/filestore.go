@@ -14,7 +14,6 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
-	qoderauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/qoder"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/misc"
 	cliproxyauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"
@@ -429,17 +428,6 @@ func (s *FileTokenStore) readAuthFiles(path, baseDir string) ([]*cliproxyauth.Au
 	}
 	if email, ok := metadata["email"].(string); ok && email != "" {
 		auth.Attributes["email"] = email
-	}
-	if provider == "qoder" {
-		var storage qoderauth.QoderTokenStorage
-		if raw, errMarshal := json.Marshal(metadata); errMarshal == nil {
-			if errUnmarshal := json.Unmarshal(raw, &storage); errUnmarshal == nil {
-				if strings.TrimSpace(storage.Type) == "" {
-					storage.Type = "qoder"
-				}
-				auth.Storage = &storage
-			}
-		}
 	}
 	cliproxyauth.ApplyCustomHeadersFromMetadata(auth)
 	auth.RecordCodexOuterBaseline()

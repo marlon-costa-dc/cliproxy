@@ -5,14 +5,12 @@ import (
 	"strconv"
 	"strings"
 
-	kiroauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/kiro"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/constant"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/watcher/diff"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/credentials"
-	log "github.com/sirupsen/logrus"
 )
 
 // ConfigSynthesizer generates Auth entries from configuration API keys.
@@ -111,8 +109,6 @@ func (s *ConfigSynthesizer) ConfigCredentials(ctx *SynthesisContext) ([]ConfigCr
 	out = append(out, s.synthesizeOpenCodeKeys(ctx)...)
 	// OpenCode Go API Keys
 	out = append(out, s.synthesizeOpenCodeGoKeys(ctx)...)
-	// Kiro (AWS CodeWhisperer)
-	out = append(out, s.synthesizeKiroKeys(ctx)...)
 	// xAI API Keys
 	out = append(out, s.synthesizeXAIKeys(ctx)...)
 	// Meta API Keys
@@ -569,99 +565,6 @@ func (s *ConfigSynthesizer) synthesizeVertexCompat(ctx *SynthesisContext) []Conf
 		if len(a.Metadata) == 0 {
 			a.Metadata = nil
 		}
-		out = append(out, ConfigCredential{Auth: a, Family: a.Provider, Index: i, KeyIndex: -1})
-	}
-	return out
-}
-
-// synthesizeKiroKeys creates Auth entries for Kiro (AWS CodeWhisperer) tokens.
-func (s *ConfigSynthesizer) synthesizeKiroKeys(ctx *SynthesisContext) []ConfigCredential {
-	cfg := ctx.Config
-	now := ctx.Now
-	idGen := ctx.IDGenerator
-
-	if len(cfg.KiroKey) == 0 {
-		return nil
-	}
-
-	out := make([]ConfigCredential, 0, len(cfg.KiroKey))
-	kAuth := kiroauth.NewKiroAuth(cfg)
-
-	for i := range cfg.KiroKey {
-		kk := cfg.KiroKey[i]
-		var accessToken, profileArn, refreshToken string
-
-		// Try to load from token file first
-		if kk.TokenFile != "" && kAuth != nil {
-			tokenData, err := kAuth.LoadTokenFromFile(kk.TokenFile)
-			if err != nil {
-				log.Warnf("failed to load kiro token file %s: %v", kk.TokenFile, err)
-			} else {
-				accessToken = tokenData.AccessToken
-				profileArn = tokenData.ProfileArn
-				refreshToken = tokenData.RefreshToken
-			}
-		}
-
-		// Override with direct config values if provided
-		if kk.AccessToken != "" {
-			accessToken = kk.AccessToken
-		}
-		if kk.ProfileArn != "" {
-			profileArn = kk.ProfileArn
-		}
-		if kk.RefreshToken != "" {
-			refreshToken = kk.RefreshToken
-		}
-
-		if accessToken == "" {
-			log.Warnf("kiro config[%d] missing access_token, skipping", i)
-			continue
-		}
-
-		// profileArn is optional for AWS Builder ID users
-		id, token := idGen.Next("kiro:token", accessToken, profileArn)
-		attrs := map[string]string{
-			"source":       fmt.Sprintf("config:kiro[%s]", token),
-			"access_token": accessToken,
-		}
-		if profileArn != "" {
-			attrs["profile_arn"] = profileArn
-		}
-		if kk.Region != "" {
-			attrs["region"] = kk.Region
-		}
-		if kk.AgentTaskType != "" {
-			attrs["agent_task_type"] = kk.AgentTaskType
-		}
-		if kk.PreferredEndpoint != "" {
-			attrs["preferred_endpoint"] = kk.PreferredEndpoint
-		} else if cfg.KiroPreferredEndpoint != "" {
-			// Apply global default if not overridden by specific key
-			attrs["preferred_endpoint"] = cfg.KiroPreferredEndpoint
-		}
-		if refreshToken != "" {
-			attrs["refresh_token"] = refreshToken
-		}
-		proxyURL := strings.TrimSpace(kk.ProxyURL)
-		a := &coreauth.Auth{
-			ID:         id,
-			Provider:   "kiro",
-			Label:      "kiro-token",
-			Status:     coreauth.StatusActive,
-			ProxyURL:   proxyURL,
-			Attributes: attrs,
-			CreatedAt:  now,
-			UpdatedAt:  now,
-		}
-
-		if refreshToken != "" {
-			if a.Metadata == nil {
-				a.Metadata = make(map[string]any)
-			}
-			a.Metadata["refresh_token"] = refreshToken
-		}
-
 		out = append(out, ConfigCredential{Auth: a, Family: a.Provider, Index: i, KeyIndex: -1})
 	}
 	return out

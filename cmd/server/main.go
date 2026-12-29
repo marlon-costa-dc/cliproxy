@@ -19,7 +19,6 @@ import (
 	"github.com/joho/godotenv"
 	configaccess "github.com/router-for-me/CLIProxyAPI/v8/internal/access/config_access"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/api"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/kiro"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/buildinfo"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/cmd"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
@@ -57,19 +56,6 @@ func init() {
 	buildinfo.BuildDate = BuildDate
 }
 
-// setKiroIncognitoMode sets the incognito browser mode for Kiro authentication.
-// Kiro defaults to incognito mode for multi-account support.
-// Users can explicitly override with --incognito or --no-incognito flags.
-func setKiroIncognitoMode(cfg *config.Config, useIncognito, noIncognito bool) {
-	if useIncognito {
-		cfg.IncognitoBrowser = true
-	} else if noIncognito {
-		cfg.IncognitoBrowser = false
-	} else {
-		cfg.IncognitoBrowser = true // Kiro default
-	}
-}
-
 func shouldEnableExampleAPIKeySafeMode(cfg *config.Config, commandMode, tuiMode, standalone, cloudConfigMissing, homeMode bool) bool {
 	if cfg == nil || commandMode || homeMode || cloudConfigMissing {
 		return false
@@ -81,35 +67,21 @@ func shouldEnableExampleAPIKeySafeMode(cfg *config.Config, commandMode, tuiMode,
 }
 
 type commandModeOptions struct {
-	vertexImport       string
-	siwcBind           string
-	pluginCommandLine  bool
-	antigravityLogin   bool
-	githubCopilotLogin bool
-	codeBuddyLogin     bool
-	codexLogin         bool
-	codexDeviceLogin   bool
-	claudeLogin        bool
-	kiloLogin          bool
-	iflowLogin         bool
-	iflowCookie        bool
-	gitlabLogin        bool
-	gitlabTokenLogin   bool
-	kimiLogin          bool
-	kimiAILogin        bool
-	cursorLogin        bool
-	kiroLogin          bool
-	kiroGoogleLogin    bool
-	kiroAWSLogin       bool
-	kiroAWSAuthCode    bool
-	kiroImport         bool
-	kiroIDCLogin       bool
-	xaiLogin           bool
-	copilotLogin       bool
-	devinLogin         bool
-	metaLogin          bool
-	qoderLogin         bool
-	googleUltraLogin   bool
+	vertexImport      string
+	siwcBind          string
+	pluginCommandLine bool
+	antigravityLogin  bool
+	codexLogin        bool
+	codexDeviceLogin  bool
+	claudeLogin       bool
+	kiloLogin         bool
+	kimiLogin         bool
+	kimiAILogin       bool
+	xaiLogin          bool
+	copilotLogin      bool
+	devinLogin        bool
+	metaLogin         bool
+	googleUltraLogin  bool
 }
 
 func isOneShotCommandMode(opts commandModeOptions) bool {
@@ -117,30 +89,16 @@ func isOneShotCommandMode(opts commandModeOptions) bool {
 		strings.TrimSpace(opts.siwcBind) != "" ||
 		opts.pluginCommandLine ||
 		opts.antigravityLogin ||
-		opts.githubCopilotLogin ||
-		opts.codeBuddyLogin ||
 		opts.codexLogin ||
 		opts.codexDeviceLogin ||
 		opts.claudeLogin ||
 		opts.kiloLogin ||
-		opts.iflowLogin ||
-		opts.iflowCookie ||
-		opts.gitlabLogin ||
-		opts.gitlabTokenLogin ||
 		opts.kimiLogin ||
 		opts.kimiAILogin ||
-		opts.cursorLogin ||
-		opts.kiroLogin ||
-		opts.kiroGoogleLogin ||
-		opts.kiroAWSLogin ||
-		opts.kiroAWSAuthCode ||
-		opts.kiroImport ||
-		opts.kiroIDCLogin ||
 		opts.xaiLogin ||
 		opts.copilotLogin ||
 		opts.devinLogin ||
 		opts.metaLogin ||
-		opts.qoderLogin ||
 		opts.googleUltraLogin
 }
 
@@ -194,33 +152,16 @@ func run() (exitStatus int) {
 	var codexDeviceLogin bool
 	var claudeLogin bool
 	var kiloLogin bool
-	var iflowLogin bool
-	var iflowCookie bool
-	var gitlabLogin bool
-	var gitlabTokenLogin bool
 	var noBrowser bool
 	var oauthCallbackPort int
 	var loginProxyURL string
 	var antigravityLogin bool
 	var kimiLogin bool
-	var cursorLogin bool
-	var kiroLogin bool
-	var kiroGoogleLogin bool
-	var kiroAWSLogin bool
-	var kiroAWSAuthCode bool
-	var kiroImport bool
-	var kiroIDCLogin bool
-	var kiroIDCStartURL string
-	var kiroIDCRegion string
-	var kiroIDCFlow string
-	var githubCopilotLogin bool
-	var codeBuddyLogin bool
 	var kimiAILogin bool
 	var xaiLogin bool
 	var copilotLogin bool
 	var devinLogin bool
 	var metaLogin bool
-	var qoderLogin bool
 	var googleUltraLogin bool
 	var discoverGateways bool
 	var discoverTimeout int
@@ -238,8 +179,6 @@ func run() (exitStatus int) {
 	var homeDisableClusterDiscovery bool
 	var tuiMode bool
 	var standalone bool
-	var noIncognito bool
-	var useIncognito bool
 	var managementBaseURL string
 	var localModel bool
 
@@ -759,35 +698,21 @@ func run() (exitStatus int) {
 	}
 
 	commandMode := isOneShotCommandMode(commandModeOptions{
-		vertexImport:       vertexImport,
-		siwcBind:           siwcBind,
-		pluginCommandLine:  pluginHost.HasTriggeredCommandLineFlags(),
-		antigravityLogin:   antigravityLogin,
-		githubCopilotLogin: githubCopilotLogin,
-		codeBuddyLogin:     codeBuddyLogin,
-		codexLogin:         codexLogin,
-		codexDeviceLogin:   codexDeviceLogin,
-		claudeLogin:        claudeLogin,
-		kiloLogin:          kiloLogin,
-		iflowLogin:         iflowLogin,
-		iflowCookie:        iflowCookie,
-		gitlabLogin:        gitlabLogin,
-		gitlabTokenLogin:   gitlabTokenLogin,
-		kimiLogin:          kimiLogin,
-		kimiAILogin:        kimiAILogin,
-		cursorLogin:        cursorLogin,
-		kiroLogin:          kiroLogin,
-		kiroGoogleLogin:    kiroGoogleLogin,
-		kiroAWSLogin:       kiroAWSLogin,
-		kiroAWSAuthCode:    kiroAWSAuthCode,
-		kiroImport:         kiroImport,
-		kiroIDCLogin:       kiroIDCLogin,
-		xaiLogin:           xaiLogin,
-		copilotLogin:       copilotLogin,
-		devinLogin:         devinLogin,
-		metaLogin:          metaLogin,
-		qoderLogin:         qoderLogin,
-		googleUltraLogin:   googleUltraLogin,
+		vertexImport:      vertexImport,
+		siwcBind:          siwcBind,
+		pluginCommandLine: pluginHost.HasTriggeredCommandLineFlags(),
+		antigravityLogin:  antigravityLogin,
+		codexLogin:        codexLogin,
+		codexDeviceLogin:  codexDeviceLogin,
+		claudeLogin:       claudeLogin,
+		kiloLogin:         kiloLogin,
+		kimiLogin:         kimiLogin,
+		kimiAILogin:       kimiAILogin,
+		xaiLogin:          xaiLogin,
+		copilotLogin:      copilotLogin,
+		devinLogin:        devinLogin,
+		metaLogin:         metaLogin,
+		googleUltraLogin:  googleUltraLogin,
 	})
 	cloudConfigMissing := isCloudDeploy && !configFileExists
 	homeMode := configLoadedFromHome || (cfg != nil && cfg.Home.Enabled)
@@ -849,12 +774,6 @@ func run() (exitStatus int) {
 	} else if antigravityLogin {
 		// Handle Antigravity login
 		cmd.DoAntigravityLogin(cfg, options)
-	} else if githubCopilotLogin {
-		// Handle GitHub Copilot login
-		cmd.DoGitHubCopilotLogin(cfg, options)
-	} else if codeBuddyLogin {
-		// Handle CodeBuddy login
-		cmd.DoCodeBuddyLogin(cfg, options)
 	} else if codexLogin {
 		// Handle Codex login
 		cmd.DoCodexLogin(cfg, options)
@@ -866,79 +785,10 @@ func run() (exitStatus int) {
 		cmd.DoClaudeLogin(cfg, options)
 	} else if kiloLogin {
 		cmd.DoKiloLogin(cfg, options)
-	} else if iflowLogin {
-		cmd.DoIFlowLogin(cfg, options)
-	} else if iflowCookie {
-		cmd.DoIFlowCookieAuth(cfg, options)
-	} else if gitlabLogin {
-		cmd.DoGitLabLogin(cfg, options)
-	} else if gitlabTokenLogin {
-		cmd.DoGitLabTokenLogin(cfg, options)
 	} else if kimiLogin {
 		cmd.DoKimiLogin(cfg, options)
 	} else if kimiAILogin {
 		cmd.DoKimiAILogin(cfg, options)
-	} else if cursorLogin {
-		cmd.DoCursorLogin(cfg, options)
-	} else if kiroLogin {
-		// For Kiro auth, default to incognito mode for multi-account support
-		// Users can explicitly override with --no-incognito
-		// Note: This config mutation is safe - auth commands exit after completion
-		// and don't share config with StartService (which is in the else branch)
-		setKiroIncognitoMode(cfg, useIncognito, noIncognito)
-		kiro.InitFingerprintConfig(cfg)
-		kiro.InitRateLimiterConfig(cfg)
-		kiro.InitSystemPromptInjectConfig(cfg)
-		kiro.InitTruncationDetectorConfig(cfg)
-		kiro.InitExtractThinkingTagConfig(cfg)
-		cmd.DoKiroLogin(cfg, options)
-	} else if kiroGoogleLogin {
-		// For Kiro auth, default to incognito mode for multi-account support
-		// Users can explicitly override with --no-incognito
-		// Note: This config mutation is safe - auth commands exit after completion
-		// and don't share config with StartService (which is in the else branch)
-		setKiroIncognitoMode(cfg, useIncognito, noIncognito)
-		kiro.InitFingerprintConfig(cfg)
-		kiro.InitRateLimiterConfig(cfg)
-		kiro.InitSystemPromptInjectConfig(cfg)
-		kiro.InitTruncationDetectorConfig(cfg)
-		kiro.InitExtractThinkingTagConfig(cfg)
-		cmd.DoKiroGoogleLogin(cfg, options)
-	} else if kiroAWSLogin {
-		// For Kiro auth, default to incognito mode for multi-account support
-		// Users can explicitly override with --no-incognito
-		setKiroIncognitoMode(cfg, useIncognito, noIncognito)
-		kiro.InitFingerprintConfig(cfg)
-		kiro.InitRateLimiterConfig(cfg)
-		kiro.InitSystemPromptInjectConfig(cfg)
-		kiro.InitTruncationDetectorConfig(cfg)
-		kiro.InitExtractThinkingTagConfig(cfg)
-		cmd.DoKiroAWSLogin(cfg, options)
-	} else if kiroAWSAuthCode {
-		// For Kiro auth with authorization code flow (better UX)
-		setKiroIncognitoMode(cfg, useIncognito, noIncognito)
-		kiro.InitFingerprintConfig(cfg)
-		kiro.InitRateLimiterConfig(cfg)
-		kiro.InitSystemPromptInjectConfig(cfg)
-		kiro.InitTruncationDetectorConfig(cfg)
-		kiro.InitExtractThinkingTagConfig(cfg)
-		cmd.DoKiroAWSAuthCodeLogin(cfg, options)
-	} else if kiroImport {
-		kiro.InitFingerprintConfig(cfg)
-		kiro.InitRateLimiterConfig(cfg)
-		kiro.InitSystemPromptInjectConfig(cfg)
-		kiro.InitTruncationDetectorConfig(cfg)
-		kiro.InitExtractThinkingTagConfig(cfg)
-		cmd.DoKiroImport(cfg, options)
-	} else if kiroIDCLogin {
-		// For Kiro IDC auth, default to incognito mode for multi-account support
-		setKiroIncognitoMode(cfg, useIncognito, noIncognito)
-		kiro.InitFingerprintConfig(cfg)
-		kiro.InitRateLimiterConfig(cfg)
-		kiro.InitSystemPromptInjectConfig(cfg)
-		kiro.InitTruncationDetectorConfig(cfg)
-		kiro.InitExtractThinkingTagConfig(cfg)
-		cmd.DoKiroIDCLogin(cfg, options, kiroIDCStartURL, kiroIDCRegion, kiroIDCFlow)
 	} else if xaiLogin {
 		cmd.DoXAILogin(cfg, options)
 	} else if copilotLogin {
@@ -947,8 +797,6 @@ func run() (exitStatus int) {
 		cmd.DoDevinLogin(cfg, options)
 	} else if metaLogin {
 		cmd.DoMetaLogin(cfg, options)
-	} else if qoderLogin {
-		cmd.DoQoderLogin(cfg, options)
 	} else if googleUltraLogin {
 		cmd.DoGoogleUltraLogin(cfg, options)
 	} else {
@@ -1058,14 +906,6 @@ func run() (exitStatus int) {
 			// Start the main proxy service
 			managementasset.StartAutoUpdater(context.Background(), configFilePath)
 			registry.SetLocalModelCatalogs(localModel)
-			if cfg.AuthDir != "" {
-				kiro.InitRateLimiterConfig(cfg)
-				kiro.InitSystemPromptInjectConfig(cfg)
-				kiro.InitTruncationDetectorConfig(cfg)
-				kiro.InitExtractThinkingTagConfig(cfg)
-				kiro.InitializeAndStart(cfg.AuthDir, cfg)
-				defer kiro.StopGlobalRefreshManager()
-			}
 			if errStart := cmd.StartServiceWithPluginHost(cfg, configFilePath, password, pluginHost, serverOptions...); errStart != nil {
 				if log.StandardLogger().Out != os.Stderr {
 					_, _ = fmt.Fprintf(os.Stderr, "proxy service error: %v\n", errStart)
