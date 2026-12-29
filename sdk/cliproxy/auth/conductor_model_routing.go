@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,6 +26,7 @@ type modelRoutingCandidateAttempt struct {
 }
 
 type modelRoutingCredentialEvidence struct {
+	authID      string
 	ref         modelrouting.CredentialRef
 	revision    string
 	quotaDomain string
@@ -40,7 +42,7 @@ func (e *modelRoutingSelectionEvidence) record(auth *Auth) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.credential = modelRoutingCredentialEvidence{
-		ref: credentialReference(auth), revision: auth.RoutingCredentialRevision(),
+		authID: auth.ID, ref: credentialReference(auth), revision: auth.RoutingCredentialRevision(),
 		quotaDomain: auth.ModelQuotaDomain(e.model),
 	}
 }
@@ -228,8 +230,44 @@ func normalizedRoutingProviderSet(providers []string) map[string]struct{} {
 	return result
 }
 
-// executeWithModelRouting performs at most one upstream attempt per ranked
-// candidate and advances only when a configured typed rule matches.
+// recordRoutingSelectionCredential records the account used by a candidate
+// attempt even when preparation fails before the upstream credential fence.
+func recordRoutingSelectionCredential(opts cliproxyexecutor.Options, auth *Auth) {
+	if auth == nil || opts.Metadata == nil {
+		return
+	}
+	if evidence, ok := opts.Metadata[routingExecutionEvidenceKey].(*modelRoutingSelectionEvidence); ok {
+		evidence.record(auth)
+	}
+}
+
+// nextAccountAttempt returns the same candidate without the account that was
+// just refused. A 401, 402 or 403 is about the account (revoked key, no credit,
+// model disabled in its workspace), so the other accounts of the candidate may
+// still serve the request. A pinned request never switches accounts. Every
+// other failure is about the route.
+func (m *Manager) nextAccountAttempt(ctx context.Context, attempt modelRoutingCandidateAttempt, err error) (modelRoutingCandidateAttempt, bool) {
+	if pinnedAuthIDFromMetadata(attempt.options.Metadata) != "" {
+		return modelRoutingCandidateAttempt{}, false
+	}
+	switch statusCodeFromError(err) {
+	case http.StatusUnauthorized, http.StatusPaymentRequired, http.StatusForbidden:
+	default:
+		return modelRoutingCandidateAttempt{}, false
+	}
+	refusedID := attempt.selection.executedCredential().authID
+	if refusedID == "" {
+		return modelRoutingCandidateAttempt{}, false
+	}
+	attempt.selection = &modelRoutingSelectionEvidence{model: attempt.candidate.RuntimeModelID}
+	attempt.options = withExcludedAuthIDs(attempt.options, map[string]struct{}{refusedID: {}})
+	attempt.options.Metadata[routingExecutionEvidenceKey] = attempt.selection
+	return attempt, m.routingCandidateKnownSelectable(ctx, attempt.candidate, attempt.options)
+}
+
+// executeWithModelRouting performs at most one upstream attempt per account of
+// each ranked candidate and advances only when a configured typed rule matches.
+// Only an account refusal reaches a second account of the same candidate.
 func (m *Manager) executeWithModelRouting(ctx context.Context, providers []string, req cliproxyexecutor.Request, opts cliproxyexecutor.Options) (cliproxyexecutor.Response, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -243,7 +281,8 @@ func (m *Manager) executeWithModelRouting(ctx context.Context, providers []strin
 	trace := &modelRoutingTrace{}
 	causes := make([]error, 0, len(attempts))
 	var firstAttempt modelRoutingCandidateAttempt
-	for _, attempt := range attempts {
+	for index := 0; index < len(attempts); index++ {
+		attempt := attempts[index]
 		if errCaller := ctx.Err(); errCaller != nil {
 			return cliproxyexecutor.Response{}, m.newModelRoutingExecutionError(joinModelRoutingCauses(causes, errCaller), firstAttempt, trace)
 		}
@@ -275,6 +314,11 @@ func (m *Manager) executeWithModelRouting(ctx context.Context, providers []strin
 		}
 		trace.recordFailure(attempt, errExecute, match)
 		causes = append(causes, errExecute)
+		if eligible {
+			if sibling, found := m.nextAccountAttempt(ctx, attempt, errExecute); found {
+				attempts = slices.Insert(attempts, index+1, sibling)
+			}
+		}
 		if !eligible || len(causes) == len(attempts) {
 			return response, m.newModelRoutingExecutionError(joinModelRoutingCauses(causes), firstAttempt, trace)
 		}
@@ -298,7 +342,8 @@ func (m *Manager) executeCountWithModelRouting(ctx context.Context, providers []
 	trace := &modelRoutingTrace{}
 	causes := make([]error, 0, len(attempts))
 	var firstAttempt modelRoutingCandidateAttempt
-	for _, attempt := range attempts {
+	for index := 0; index < len(attempts); index++ {
+		attempt := attempts[index]
 		if errCaller := ctx.Err(); errCaller != nil {
 			return cliproxyexecutor.Response{}, m.newModelRoutingExecutionError(joinModelRoutingCauses(causes, errCaller), firstAttempt, trace)
 		}
@@ -330,6 +375,11 @@ func (m *Manager) executeCountWithModelRouting(ctx context.Context, providers []
 		}
 		trace.recordFailure(attempt, errExecute, match)
 		causes = append(causes, errExecute)
+		if eligible {
+			if sibling, found := m.nextAccountAttempt(ctx, attempt, errExecute); found {
+				attempts = slices.Insert(attempts, index+1, sibling)
+			}
+		}
 		if !eligible || len(causes) == len(attempts) {
 			return response, m.newModelRoutingExecutionError(joinModelRoutingCauses(causes), firstAttempt, trace)
 		}
@@ -353,7 +403,8 @@ func (m *Manager) executeStreamWithModelRouting(ctx context.Context, providers [
 	trace := &modelRoutingTrace{}
 	causes := make([]error, 0, len(attempts))
 	var firstAttempt modelRoutingCandidateAttempt
-	for _, attempt := range attempts {
+	for index := 0; index < len(attempts); index++ {
+		attempt := attempts[index]
 		if errCaller := ctx.Err(); errCaller != nil {
 			return nil, m.newModelRoutingExecutionError(joinModelRoutingCauses(causes, errCaller), firstAttempt, trace)
 		}
@@ -400,6 +451,11 @@ func (m *Manager) executeStreamWithModelRouting(ctx context.Context, providers [
 		}
 		trace.recordFailure(attempt, errExecute, match)
 		causes = append(causes, errExecute)
+		if eligible {
+			if sibling, found := m.nextAccountAttempt(ctx, attempt, errExecute); found {
+				attempts = slices.Insert(attempts, index+1, sibling)
+			}
+		}
 		if !eligible || len(causes) == len(attempts) {
 			return nil, m.newModelRoutingExecutionError(joinModelRoutingCauses(causes), firstAttempt, trace)
 		}
