@@ -305,19 +305,9 @@ func (h *Handler) writeAuthFile(ctx context.Context, name string, data []byte) e
 	if err != nil {
 		return err
 	}
-	persistData := data
-	if metadata := metadataFromAuthFileBytes(data); metadata != nil {
-		if normalized, ok := normalizeKiroIDETokenMetadata(metadata); ok {
-			normalizedData, errMarshal := json.MarshalIndent(normalized, "", "  ")
-			if errMarshal != nil {
-				return fmt.Errorf("failed to encode normalized auth file: %w", errMarshal)
-			}
-			persistData = append(normalizedData, '\n')
-		}
-	}
 	release := h.beginSIWCFileMutation(ctx, dst)
 	defer release()
-	if errWrite := h.writeAuthFileBytes(dst, persistData, auth); errWrite != nil {
+	if errWrite := h.writeAuthFileBytes(dst, data, auth); errWrite != nil {
 		return fmt.Errorf("failed to write file: %w", errWrite)
 	}
 	if err := h.upsertAuthRecord(ctx, auth); err != nil {
@@ -703,9 +693,6 @@ func (h *Handler) buildAuthFromFileData(path string, data []byte) (*coreauth.Aut
 		return nil, fmt.Errorf("%w: %w", errInvalidAuthFile, err)
 	}
 	coreauth.NormalizeCredentialMetadata(metadata)
-	if normalized, ok := normalizeKiroIDETokenMetadata(metadata); ok {
-		metadata = normalized
-	}
 	// Loading tolerates invalid exclusion rules, so reject them here before anything is persisted.
 	if _, errExcluded := synthesizer.ExtractExcludedModelsFromMetadata(metadata); errExcluded != nil {
 		return nil, fmt.Errorf("%w: %w", errInvalidAuthFile, errExcluded)

@@ -18,7 +18,6 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/antigravity"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/claude"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/auth/codex"
-	qoderauth "github.com/router-for-me/CLIProxyAPI/v8/internal/auth/qoder"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/credentialweight"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
@@ -760,27 +759,6 @@ func (h *Handler) buildAuthFileEntryLocked(auth *coreauth.Auth, quota authFileQu
 	}
 	if quota.v8 && fields.HTTPToWebsockets != nil {
 		entry[coreauth.AttributeHTTPToWebsockets] = *fields.HTTPToWebsockets
-	}
-	if strings.EqualFold(strings.TrimSpace(auth.Provider), "qoder") {
-		if storage, ok := auth.Storage.(*qoderauth.QoderTokenStorage); ok {
-			if info := storage.GetUsageInfo(); info != nil {
-				usage := map[string]any{
-					"total":                  info.UserQuota.Total,
-					"used":                   info.UserQuota.Used,
-					"remaining":              info.UserQuota.Remaining,
-					"percentage":             info.UserQuota.Percentage,
-					"unit":                   info.UserQuota.Unit,
-					"total_usage_percentage": info.TotalUsagePercentage,
-					"is_quota_exceeded":      info.IsQuotaExceeded,
-					"expires_at":             info.ExpiresAt,
-				}
-				org := info.OrgResourcePackage
-				if org.Unit != "" || org.Total != 0 || org.Used != 0 || org.Remaining != 0 || org.Percentage != 0 {
-					usage["org_resource_remaining"] = org.Remaining
-				}
-				entry["usage"] = usage
-			}
-		}
 	}
 	if requestRetry, ok := auth.RequestRetryOverride(); ok {
 		entry["request_retry"] = requestRetry
