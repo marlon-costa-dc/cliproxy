@@ -181,20 +181,6 @@ func (cfg *Config) SanitizeOAuthModelAlias() {
 	if cfg.OAuthModelAlias == nil {
 		cfg.OAuthModelAlias = make(map[string][]OAuthModelAlias)
 	}
-	hasChannel := func(channel string) bool {
-		for key := range cfg.OAuthModelAlias {
-			if strings.EqualFold(strings.TrimSpace(key), channel) {
-				return true
-			}
-		}
-		return false
-	}
-	if !hasChannel("kiro") {
-		cfg.OAuthModelAlias["kiro"] = defaultKiroAliases()
-	}
-	if !hasChannel("github-copilot") {
-		cfg.OAuthModelAlias["github-copilot"] = defaultGitHubCopilotAliases()
-	}
 	rawChannels := make([]string, 0, len(cfg.OAuthModelAlias))
 	for rawChannel := range cfg.OAuthModelAlias {
 		rawChannels = append(rawChannels, rawChannel)
@@ -870,25 +856,6 @@ func (cfg *Config) SanitizeGeminiKeys() {
 		return
 	}
 	cfg.GeminiKey = sanitizeGeminiKeyEntries(cfg.GeminiKey)
-}
-
-// SanitizeKiroKeys normalizes Kiro credential fields.
-func (cfg *Config) SanitizeKiroKeys() {
-	if cfg == nil {
-		return
-	}
-	for i := range cfg.KiroKey {
-		entry := &cfg.KiroKey[i]
-		entry.TokenFile = strings.TrimSpace(entry.TokenFile)
-		entry.AccessToken = strings.TrimSpace(entry.AccessToken)
-		entry.RefreshToken = strings.TrimSpace(entry.RefreshToken)
-		entry.ProfileArn = strings.TrimSpace(entry.ProfileArn)
-		entry.Region = strings.TrimSpace(entry.Region)
-		entry.StartURL = strings.TrimSpace(entry.StartURL)
-		entry.ProxyURL = strings.TrimSpace(entry.ProxyURL)
-		entry.AgentTaskType = strings.TrimSpace(entry.AgentTaskType)
-		entry.PreferredEndpoint = strings.TrimSpace(entry.PreferredEndpoint)
-	}
 }
 
 // SanitizeInteractionsKeys deduplicates and normalizes native Interactions credentials.

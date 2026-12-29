@@ -46,8 +46,6 @@ type SDKConfig struct {
 	// ProxyURL is the URL of an optional proxy server to use for outbound requests.
 	ProxyURL string `yaml:"proxy-url" json:"proxy-url"`
 
-	// Qoder configures provider-wide Qoder request behavior.
-	Qoder QoderConfig `yaml:"qoder" json:"qoder"`
 	// TLSHandshakeTimeoutSeconds bounds upstream TLS handshakes made by the
 	// shared uTLS client, in seconds. It applies to both the Claude Code
 	// Anthropic transport and the Chrome ChatGPT/Codex transport; the
@@ -134,14 +132,6 @@ func (c *SDKConfig) EffectiveCooldownStatusCode() int {
 		return http.StatusTooManyRequests
 	}
 	return c.CooldownStatusCode
-}
-
-// QoderConfig configures Qoder provider endpoints.
-type QoderConfig struct {
-	// VPCEndpoint selects a Qoder CN Enterprise VPC deployment. It accepts either
-	// an instance name or its base, gateway, or OpenAPI domain. Empty keeps the
-	// public global Qoder endpoints.
-	VPCEndpoint string `yaml:"vpc-endpoint,omitempty" json:"vpc-endpoint,omitempty"`
 }
 
 // TLSHandshakeTimeout returns the configured upstream TLS handshake bound

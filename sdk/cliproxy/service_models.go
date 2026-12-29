@@ -11,7 +11,6 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/modelconfig"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/runtime/executor/helps"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
 	sdkAuth "github.com/router-for-me/CLIProxyAPI/v8/sdk/auth"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
@@ -19,9 +18,6 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/modelcatalog/publication"
 	log "github.com/sirupsen/logrus"
 )
-
-// fetchCursorModelsForRegistration is overridable in tests to avoid real credentials and network requests.
-var fetchCursorModelsForRegistration = executor.FetchCursorModels
 
 // registerModelsForAuth (re)binds provider models in the global registry using the core auth ID as client identifier.
 func (s *Service) registerModelsForAuth(ctx context.Context, a *coreauth.Auth) bool {
@@ -98,7 +94,6 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	}
 	published := true
 	var models []*ModelInfo
-	var cursorRoutingModels []*ModelInfo
 	switch provider {
 	case constant.Gemini:
 		models = registry.GetGeminiModels()
@@ -188,22 +183,8 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	case "kimi", "kimi-ai", "kimi.ai", "kimi.com":
 		models = registry.GetKimiModels()
 		models = publication.ApplyExcludedModels(models, excluded)
-	case "cursor":
-		models = publication.ApplyExcludedModels(fetchCursorModelsForRegistration(ctx, a, s.cfg), excluded)
-		cursorRoutingModels = models
-		models = publication.ApplyExcludedModels(helps.AddCursorModelFamilies(models), excluded)
-	case "github-copilot":
-		models = publication.ApplyExcludedModels(executor.FetchGitHubCopilotModels(ctx, a, s.cfg), excluded)
-	case "kiro":
-		models = publication.ApplyExcludedModels(s.fetchKiroModelsContext(ctx, a), excluded)
 	case "kilo":
 		models = publication.ApplyExcludedModels(executor.FetchKiloModels(ctx, a, s.cfg), excluded)
-	case "gitlab":
-		models = publication.ApplyExcludedModels(executor.GitLabModelsFromAuth(a), excluded)
-	case "codebuddy":
-		models = publication.ApplyExcludedModels(registry.GetCodeBuddyModels(), excluded)
-	case "qoder":
-		models = publication.ApplyExcludedModels(executor.FetchQoderModels(ctx, a, s.cfg), excluded)
 	case "xai":
 		models = registry.GetXAIModels()
 		if entry := resolveConfigXAIKeyForConfig(cfg, a); entry != nil {
@@ -380,9 +361,6 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	if len(models) > 0 {
 		models = applyOAuthSettingsForAuth(cfg, provider, authKind, models)
 		published = s.registerResolvedModelsForAuthFenced(a, fence, key, publication.ApplyModelPrefixes(models, a.Prefix, cfg != nil && cfg.ForceModelPrefix))
-		if published && provider == "cursor" {
-			helps.StoreCursorRoutingModels(a.ID, cursorRoutingModels)
-		}
 		if strings.EqualFold(strings.TrimSpace(a.Provider), "antigravity") {
 			s.asyncProbeAntigravityCapabilities(ctx, a, key)
 		}
@@ -390,9 +368,6 @@ func (s *Service) registerModelsForAuthWithConfigAndCache(ctx context.Context, c
 	}
 
 	published = s.unregisterModelsForAuthFenced(a, fence)
-	if published && provider == "cursor" {
-		helps.StoreCursorRoutingModels(a.ID, cursorRoutingModels)
-	}
 	if provider == "antigravity" {
 		s.asyncProbeAntigravityCapabilities(ctx, a, key)
 	}

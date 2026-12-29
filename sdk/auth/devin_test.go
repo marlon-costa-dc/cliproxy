@@ -1,11 +1,14 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
@@ -414,4 +417,23 @@ func newTestDevinAuthService(t *testing.T, handler http.HandlerFunc) *devinauth.
 	authSvc.SetAPIBaseURL(mockServer.URL)
 	authSvc.SetServerBaseURL(mockServer.URL)
 	return authSvc
+}
+
+func captureStdout(t *testing.T, fn func()) string {
+	t.Helper()
+	r, w, errPipe := os.Pipe()
+	if errPipe != nil {
+		t.Fatal(errPipe)
+	}
+	old := os.Stdout
+	os.Stdout = w
+	fn()
+	_ = w.Close()
+	os.Stdout = old
+	var buf bytes.Buffer
+	if _, errCopy := io.Copy(&buf, r); errCopy != nil {
+		t.Fatal(errCopy)
+	}
+	_ = r.Close()
+	return buf.String()
 }

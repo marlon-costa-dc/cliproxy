@@ -67,21 +67,21 @@ func shouldEnableExampleAPIKeySafeMode(cfg *config.Config, commandMode, tuiMode,
 }
 
 type commandModeOptions struct {
-	vertexImport       string
-	siwcBind           string
-	pluginCommandLine  bool
-	antigravityLogin   bool
-	codexLogin         bool
-	codexDeviceLogin   bool
-	claudeLogin        bool
-	kiloLogin          bool
-	kimiLogin          bool
-	kimiAILogin        bool
-	xaiLogin           bool
-	copilotLogin       bool
-	devinLogin         bool
-	metaLogin          bool
-	googleUltraLogin   bool
+	vertexImport      string
+	siwcBind          string
+	pluginCommandLine bool
+	antigravityLogin  bool
+	codexLogin        bool
+	codexDeviceLogin  bool
+	claudeLogin       bool
+	kiloLogin         bool
+	kimiLogin         bool
+	kimiAILogin       bool
+	xaiLogin          bool
+	copilotLogin      bool
+	devinLogin        bool
+	metaLogin         bool
+	googleUltraLogin  bool
 }
 
 func isOneShotCommandMode(opts commandModeOptions) bool {
@@ -698,21 +698,21 @@ func run() (exitStatus int) {
 	}
 
 	commandMode := isOneShotCommandMode(commandModeOptions{
-		vertexImport:       vertexImport,
-		siwcBind:           siwcBind,
-		pluginCommandLine:  pluginHost.HasTriggeredCommandLineFlags(),
-		antigravityLogin:   antigravityLogin,
-		codexLogin:         codexLogin,
-		codexDeviceLogin:   codexDeviceLogin,
-		claudeLogin:        claudeLogin,
-		kiloLogin:          kiloLogin,
-		kimiLogin:          kimiLogin,
-		kimiAILogin:        kimiAILogin,
-		xaiLogin:           xaiLogin,
-		copilotLogin:       copilotLogin,
-		devinLogin:         devinLogin,
-		metaLogin:          metaLogin,
-		googleUltraLogin:   googleUltraLogin,
+		vertexImport:      vertexImport,
+		siwcBind:          siwcBind,
+		pluginCommandLine: pluginHost.HasTriggeredCommandLineFlags(),
+		antigravityLogin:  antigravityLogin,
+		codexLogin:        codexLogin,
+		codexDeviceLogin:  codexDeviceLogin,
+		claudeLogin:       claudeLogin,
+		kiloLogin:         kiloLogin,
+		kimiLogin:         kimiLogin,
+		kimiAILogin:       kimiAILogin,
+		xaiLogin:          xaiLogin,
+		copilotLogin:      copilotLogin,
+		devinLogin:        devinLogin,
+		metaLogin:         metaLogin,
+		googleUltraLogin:  googleUltraLogin,
 	})
 	cloudConfigMissing := isCloudDeploy && !configFileExists
 	homeMode := configLoadedFromHome || (cfg != nil && cfg.Home.Enabled)
@@ -906,14 +906,6 @@ func run() (exitStatus int) {
 			// Start the main proxy service
 			managementasset.StartAutoUpdater(context.Background(), configFilePath)
 			registry.SetLocalModelCatalogs(localModel)
-			if cfg.AuthDir != "" {
-				kiro.InitRateLimiterConfig(cfg)
-				kiro.InitSystemPromptInjectConfig(cfg)
-				kiro.InitTruncationDetectorConfig(cfg)
-				kiro.InitExtractThinkingTagConfig(cfg)
-				kiro.InitializeAndStart(cfg.AuthDir, cfg)
-				defer kiro.StopGlobalRefreshManager()
-			}
 			if errStart := cmd.StartServiceWithPluginHost(cfg, configFilePath, password, pluginHost, serverOptions...); errStart != nil {
 				if log.StandardLogger().Out != os.Stderr {
 					_, _ = fmt.Fprintf(os.Stderr, "proxy service error: %v\n", errStart)

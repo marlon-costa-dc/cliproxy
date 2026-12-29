@@ -91,10 +91,7 @@ func TestManagementV8IndependentContract(t *testing.T) {
 	}
 	for _, route := range []string{
 		"GET /v0/management/debug", "PUT /v0/management/request-retry", "GET /v0/management/auth-files",
-		"GET /v0/management/cursor-auth-url", "GET /v0/management/github-auth-url",
-		"GET /v0/management/gitlab-auth-url", "POST /v0/management/gitlab-auth-url",
-		"GET /v0/management/iflow-auth-url", "POST /v0/management/iflow-auth-url",
-		"GET /v0/management/kilo-auth-url", "GET /v0/management/kiro-auth-url",
+		"GET /v0/management/kilo-auth-url",
 		"GET /v0/management/copilot-quota", "GET /v0/management/ampcode",
 		"GET /v8/management/observability/logs", "GET /v8/management/observability/usage/queue",
 		"GET /v8/management/credentials", "POST /v8/management/credentials", "POST /v8/management/credentials/verify",

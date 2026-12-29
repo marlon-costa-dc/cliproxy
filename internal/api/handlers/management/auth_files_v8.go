@@ -421,18 +421,8 @@ func (h *Handler) StartOAuthV8(c *gin.Context) {
 		h.requestCopilotToken(c)
 	case "meta":
 		h.RequestMetaToken(c)
-	case "qoder":
-		h.RequestQoderToken(c)
 	case "kilo":
 		h.RequestKiloToken(c)
-	case "cursor":
-		h.RequestCursorToken(c)
-	case "gitlab":
-		h.RequestGitLabToken(c)
-	case "github", "github-copilot":
-		h.RequestGitHubToken(c)
-	case "kiro":
-		h.RequestKiroToken(c)
 	case "google-ultra":
 		h.RequestGoogleUltraToken(c)
 	default:
