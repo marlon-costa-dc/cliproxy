@@ -3239,6 +3239,7 @@ func (m *Manager) pickNextMixedLegacy(ctx context.Context, providers []string, m
 	if errKeepalive := m.rejectUnboundAntigravityKeepalive(providers, opts); errKeepalive != nil {
 		return nil, nil, "", errKeepalive
 	}
+	providers = filterProvidersForRequestProtocol(providers, model, opts)
 
 	opts.EnsureMetadata()
 	clearSchedulerSelectionID(opts.Metadata)
@@ -3524,6 +3525,48 @@ func (m *Manager) pickNextMixedLegacy(ctx context.Context, providers []string, m
 	return authCopy, executor, providerKey, nil
 }
 
+// filterProvidersForRequestProtocol narrows providers to those declaring the
+// wire protocol of the request when at least one provider for the model
+// declares it. A model exposed by different providers under the same id must
+// not select a provider that cannot execute the request's protocol; when no
+// provider declares the protocol, the original list stays so legacy
+// cross-protocol translation keeps working.
+func filterProvidersForRequestProtocol(providers []string, model string, opts cliproxyexecutor.Options) []string {
+	protocol, ok := routingProtocol(opts.SourceFormat)
+	if !ok || len(providers) == 0 {
+		return providers
+	}
+	lookupModel := strings.TrimSpace(model)
+	if parsed := thinking.ParseSuffix(lookupModel); parsed.ModelName != "" {
+		lookupModel = strings.TrimSpace(parsed.ModelName)
+	}
+	if lookupModel == "" {
+		return providers
+	}
+	registryRef := registry.GetGlobalRegistry()
+	matched := make([]string, 0, len(providers))
+	seen := make(map[string]struct{}, len(providers))
+	for _, provider := range providers {
+		providerKey := canonicalSchedulingProvider(provider)
+		if providerKey == "" {
+			continue
+		}
+		if _, duplicate := seen[providerKey]; duplicate {
+			continue
+		}
+		info := registryRef.GetModelInfo(lookupModel, providerKey)
+		if info == nil || len(info.Protocols) == 0 || !slices.Contains(info.Protocols, protocol) {
+			continue
+		}
+		seen[providerKey] = struct{}{}
+		matched = append(matched, provider)
+	}
+	if len(matched) == 0 {
+		return providers
+	}
+	return matched
+}
+
 func (m *Manager) pickNextMixed(ctx context.Context, providers []string, model string, opts cliproxyexecutor.Options, tried map[string]struct{}) (*Auth, ProviderExecutor, string, error) {
 	opts.EnsureMetadata()
 	clearSchedulerSelectionID(opts.Metadata)
@@ -3537,13 +3580,14 @@ func (m *Manager) pickNextMixed(ctx context.Context, providers []string, model s
 	opts.Metadata[cliproxyexecutor.SessionAffinityModelMetadataKey] = model
 	setAntigravityKeepaliveMetadata(&opts, !isCountTokensOperationMetadata(opts.Metadata) && cliproxysession.IsAntigravityPromptCacheKeepalivePayload(opts.OriginalRequest) && hasAntigravityProvider(providers))
 
+	protocolProviders := filterProvidersForRequestProtocol(providers, model, opts)
 	if opts.SourceFormat == translator.FormatOpenAIDecisions || m.hasPluginScheduler() || !m.useSchedulerFastPath() {
-		return m.pickNextMixedLegacy(ctx, providers, model, opts, tried)
+		return m.pickNextMixedLegacy(ctx, protocolProviders, model, opts, tried)
 	}
 
-	eligibleProviders := make([]string, 0, len(providers))
-	seenProviders := make(map[string]struct{}, len(providers))
-	for _, provider := range providers {
+	eligibleProviders := make([]string, 0, len(protocolProviders))
+	seenProviders := make(map[string]struct{}, len(protocolProviders))
+	for _, provider := range protocolProviders {
 		providerKey := canonicalSchedulingProvider(provider)
 		if providerKey == "" {
 			continue
@@ -3583,7 +3627,7 @@ func (m *Manager) pickNextMixed(ctx context.Context, providers []string, model s
 			}
 			if m.routeAwareSelectionRequired(candidate, model) || requestAwareCredSelectionRequired(ctx, candidate, opts.Headers) {
 				m.mu.RUnlock()
-				return m.pickNextMixedLegacy(ctx, providers, model, opts, tried)
+				return m.pickNextMixedLegacy(ctx, protocolProviders, model, opts, tried)
 			}
 		}
 		m.mu.RUnlock()

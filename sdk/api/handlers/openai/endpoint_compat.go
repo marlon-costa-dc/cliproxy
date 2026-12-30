@@ -35,13 +35,15 @@ func resolveEndpointOverride(modelName, requestedEndpoint string) (string, bool)
 // the model declares. A same-named model from another provider must not
 // override the endpoint when the requested protocol is available.
 func registeredModelProtocols(modelName string) []string {
-	protocols := registry.GetGlobalRegistry().GetModelProtocols(modelName)
-	if len(protocols) > 0 {
+	global := registry.GetGlobalRegistry()
+	protocols, found := global.GetModelProtocols(modelName)
+	if found {
 		return protocols
 	}
 	baseModel := thinking.ParseSuffix(modelName).ModelName
 	if baseModel != "" && baseModel != modelName {
-		return registry.GetGlobalRegistry().GetModelProtocols(baseModel)
+		protocols, _ = global.GetModelProtocols(baseModel)
+		return protocols
 	}
 	return nil
 }
