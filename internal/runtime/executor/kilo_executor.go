@@ -13,6 +13,7 @@ import (
 
 	"github.com/MoeForge/moego/ojson"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/modelrouting"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/registry"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/thinking"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
@@ -434,15 +435,7 @@ func FetchKiloModels(ctx context.Context, auth *cliproxyauth.Auth, cfg *config.C
 
 		log.Debugf("kilo: found curated model: %s (preferredIndex: %d)", id, preferredIndex)
 
-		dynamicModels = append(dynamicModels, &registry.ModelInfo{
-			ID:            id,
-			DisplayName:   value.Get("name").String(),
-			ContextLength: int(value.Get("context_length").Int()),
-			OwnedBy:       "kilo",
-			Type:          "kilo",
-			Object:        "model",
-			Created:       now,
-		})
+		dynamicModels = append(dynamicModels, kiloModelInfo(id, value.Get("name").String(), int(value.Get("context_length").Int()), now))
 		count++
 		return true
 	})
@@ -457,4 +450,21 @@ func FetchKiloModels(ctx context.Context, auth *cliproxyauth.Auth, cfg *config.C
 	allModels := append(staticModels[:1], dynamicModels...)
 
 	return allModels
+}
+
+// kiloModelInfo builds the registry facts for one dynamically discovered Kilo
+// model. KiloExecutor always translates requests to OpenAI Chat Completions for
+// /api/openrouter/chat/completions, so declaring that protocol makes the route
+// a model-routing candidate instead of being omitted from the inventory.
+func kiloModelInfo(id, displayName string, contextLength int, created int64) *registry.ModelInfo {
+	return &registry.ModelInfo{
+		ID:            id,
+		DisplayName:   displayName,
+		ContextLength: contextLength,
+		OwnedBy:       "kilo",
+		Type:          "kilo",
+		Object:        "model",
+		Created:       created,
+		Protocols:     []string{modelrouting.ProtocolOpenAIChat},
+	}
 }
