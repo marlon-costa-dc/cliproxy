@@ -53,7 +53,10 @@ func TestResolveEndpointOverride_UsesEveryActiveProviderProtocol(t *testing.T) {
 		reg.UnregisterClient(responsesClientID)
 	})
 
-	protocols := reg.GetModelProtocols(modelID)
+	protocols, found := reg.GetModelProtocols(modelID)
+	if !found {
+		t.Fatalf("GetModelProtocols(%q) reported model as absent", modelID)
+	}
 	if !slices.Contains(protocols, endpointProtocol(openAIChatEndpoint)) || !slices.Contains(protocols, endpointProtocol(openAIResponsesEndpoint)) {
 		t.Fatalf("protocols = %v, want both %q and %q", protocols, endpointProtocol(openAIChatEndpoint), endpointProtocol(openAIResponsesEndpoint))
 	}
@@ -62,5 +65,36 @@ func TestResolveEndpointOverride_UsesEveryActiveProviderProtocol(t *testing.T) {
 	}
 	if override, ok := resolveEndpointOverride(modelID, openAIResponsesEndpoint); ok {
 		t.Fatalf("responses endpoint was overridden to %q although an active provider declares responses", override)
+	}
+}
+
+func TestResolveEndpointOverride_RegisteredModelWithoutProtocolsDoesNotFallbackToBase(t *testing.T) {
+	const clientID = "test-endpoint-compat-empty-protocols"
+	reg := registry.GetGlobalRegistry()
+	reg.RegisterClient(clientID, "openai-compatibility", []*registry.ModelInfo{
+		{
+			ID:        "test-empty-protocols",
+			Protocols: []string{endpointProtocol(openAIResponsesEndpoint)},
+		},
+		{
+			ID: "test-empty-protocols(high)",
+		},
+	})
+	t.Cleanup(func() {
+		reg.UnregisterClient(clientID)
+	})
+
+	protocols, found := reg.GetModelProtocols("test-empty-protocols(high)")
+	if !found {
+		t.Fatalf("GetModelProtocols reported exact model as absent")
+	}
+	if len(protocols) != 0 {
+		t.Fatalf("protocols = %v, want empty", protocols)
+	}
+	if override, ok := resolveEndpointOverride("test-empty-protocols(high)", openAIChatEndpoint); ok {
+		t.Fatalf("exact registration without protocols was overridden to %q via the base model", override)
+	}
+	if override, ok := resolveEndpointOverride("test-empty-protocols", openAIChatEndpoint); !ok || override != openAIResponsesEndpoint {
+		t.Fatalf("base model override = (%q, %t), want (%q, true)", override, ok, openAIResponsesEndpoint)
 	}
 }

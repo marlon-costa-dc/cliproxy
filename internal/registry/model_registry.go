@@ -2366,16 +2366,18 @@ func (r *ModelRegistry) GetModelProviders(modelID string) []string {
 }
 
 // GetModelProtocols returns the union of wire protocols declared by every
-// active provider registration for modelID. When several providers expose the
+// active provider registration for modelID. The second result reports whether
+// the model is registered, so callers can distinguish an absent model from one
+// whose registration declares no protocols. When several providers expose the
 // same model ID with different protocols, a requested endpoint is supported if
 // any active provider declares it; the global registration is only a fallback
 // when no provider-specific protocols are present.
-func (r *ModelRegistry) GetModelProtocols(modelID string) []string {
+func (r *ModelRegistry) GetModelProtocols(modelID string) ([]string, bool) {
 	r.mutex.RLock()
 	defer r.mutex.RUnlock()
 	registration, ok := r.models[modelID]
 	if !ok || registration == nil {
-		return nil
+		return nil, false
 	}
 	seen := make(map[string]struct{})
 	protocols := make([]string, 0)
@@ -2402,7 +2404,7 @@ func (r *ModelRegistry) GetModelProtocols(modelID string) []string {
 	if len(protocols) == 0 {
 		add(registration.Info)
 	}
-	return protocols
+	return protocols, true
 }
 
 // GetModelInfo returns dynamically registered ModelInfo. When provider is non-empty,
