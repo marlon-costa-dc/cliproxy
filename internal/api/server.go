@@ -48,12 +48,18 @@ type Server struct {
 	// server is the underlying HTTP server.
 	server *http.Server
 
-	// muxBaseListener is the shared TCP listener used to serve both HTTP and Redis protocol traffic.
+	// listenerMu guards the listener lifecycle: muxBaseListener is the shared
+	// TCP listener used to serve both HTTP and Redis protocol traffic and
+	// muxHTTPListener receives HTTP connections selected by the multiplexer.
+	// starting marks a StartWithListenerReady call that has not yet published or
+	// aborted its listener; Stop waits for it so no listener can outlive a
+	// completed Stop, and stopped makes Stop terminal for this Server.
 	listenerMu      sync.Mutex
 	muxBaseListener net.Listener
-
-	// muxHTTPListener receives HTTP connections selected by the multiplexer.
 	muxHTTPListener *muxListener
+	starting        bool
+	startFinished   chan struct{}
+	stopped         bool
 
 	// handlers contains the API handlers for processing requests.
 	handlers         *handlers.BaseAPIHandler
@@ -341,9 +347,14 @@ func (s *Server) StartWithListenerReady(ready func()) error {
 		return fmt.Errorf("failed to start HTTP server: server not initialized")
 	}
 
+	if errBegin := s.beginStart(); errBegin != nil {
+		return errBegin
+	}
+
 	addr := s.server.Addr
 	listener, errListen := net.Listen("tcp", addr)
 	if errListen != nil {
+		s.finishStart()
 		return fmt.Errorf("failed to start HTTP server: %v", errListen)
 	}
 
@@ -356,6 +367,7 @@ func (s *Server) StartWithListenerReady(ready func()) error {
 			if errClose := listener.Close(); errClose != nil {
 				log.Errorf("failed to close listener after TLS validation failure: %v", errClose)
 			}
+			s.finishStart()
 			return fmt.Errorf("failed to start HTTPS server: tls.cert or tls.key is empty")
 		}
 		certPair, errLoad := tls.LoadX509KeyPair(certPath, keyPath)
@@ -363,6 +375,7 @@ func (s *Server) StartWithListenerReady(ready func()) error {
 			if errClose := listener.Close(); errClose != nil {
 				log.Errorf("failed to close listener after TLS key pair load failure: %v", errClose)
 			}
+			s.finishStart()
 			return fmt.Errorf("failed to start HTTPS server: %v", errLoad)
 		}
 
@@ -381,10 +394,9 @@ func (s *Server) StartWithListenerReady(ready func()) error {
 	}
 
 	httpListener := newMuxListener(listener.Addr(), 1024)
-	s.listenerMu.Lock()
-	s.muxBaseListener = listener
-	s.muxHTTPListener = httpListener
-	s.listenerMu.Unlock()
+	if !s.publishListeners(listener, httpListener) {
+		return fmt.Errorf("failed to start HTTP server: server stopped")
+	}
 
 	httpErrCh := make(chan error, 1)
 	acceptErrCh := make(chan error, 1)
@@ -454,6 +466,61 @@ func (s *Server) StartWithListenerReady(ready func()) error {
 	}
 }
 
+// beginStart reserves the listener lifecycle until the listener is published or
+// the start aborts, and refuses to start once Stop has run.
+func (s *Server) beginStart() error {
+	s.listenerMu.Lock()
+	defer s.listenerMu.Unlock()
+	if s.stopped {
+		return fmt.Errorf("failed to start HTTP server: server stopped")
+	}
+	if s.starting {
+		return fmt.Errorf("failed to start HTTP server: server already starting")
+	}
+	s.starting = true
+	s.startFinished = make(chan struct{})
+	return nil
+}
+
+// publishListeners makes the bound listeners visible to Stop. When Stop already
+// ran, it closes the listener before waking Stop so no listener can remain open
+// after Stop returns.
+func (s *Server) publishListeners(listener net.Listener, httpListener *muxListener) bool {
+	s.listenerMu.Lock()
+	defer s.listenerMu.Unlock()
+	if s.stopped {
+		if listener != nil {
+			if errClose := listener.Close(); errClose != nil && !errors.Is(errClose, net.ErrClosed) {
+				log.Errorf("failed to close listener after stop during start: %v", errClose)
+			}
+		}
+		s.finishStartLocked()
+		return false
+	}
+	s.muxBaseListener = listener
+	s.muxHTTPListener = httpListener
+	s.finishStartLocked()
+	return true
+}
+
+// finishStart marks the reserved start as aborted.
+func (s *Server) finishStart() {
+	s.listenerMu.Lock()
+	defer s.listenerMu.Unlock()
+	s.finishStartLocked()
+}
+
+func (s *Server) finishStartLocked() {
+	if !s.starting {
+		return
+	}
+	s.starting = false
+	if s.startFinished != nil {
+		close(s.startFinished)
+		s.startFinished = nil
+	}
+}
+
 // Stop closes listeners and shuts down the API server.
 // When server.shutdown-timeout is a positive number of seconds, Stop first lets
 // in-flight requests finish within that budget (http.Server.Shutdown), then
@@ -476,6 +543,15 @@ func (s *Server) Stop(ctx context.Context) error {
 	}
 
 	s.listenerMu.Lock()
+	s.stopped = true
+	for s.starting {
+		finished := s.startFinished
+		s.listenerMu.Unlock()
+		if finished != nil {
+			<-finished
+		}
+		s.listenerMu.Lock()
+	}
 	muxHTTP := s.muxHTTPListener
 	s.muxHTTPListener = nil
 	muxBase := s.muxBaseListener
