@@ -15,26 +15,35 @@ func resolveEndpointOverride(modelName, requestedEndpoint string) (string, bool)
 	if modelName == "" {
 		return "", false
 	}
-	info := registry.GetGlobalRegistry().GetModelInfo(modelName, "")
-	if info == nil {
-		baseModel := thinking.ParseSuffix(modelName).ModelName
-		if baseModel != "" && baseModel != modelName {
-			info = registry.GetGlobalRegistry().GetModelInfo(baseModel, "")
-		}
-	}
-	if info == nil || len(info.Protocols) == 0 {
+	protocols := registeredModelProtocols(modelName)
+	if len(protocols) == 0 {
 		return "", false
 	}
-	if endpointListContains(info.Protocols, endpointProtocol(requestedEndpoint)) {
+	if endpointListContains(protocols, endpointProtocol(requestedEndpoint)) {
 		return "", false
 	}
-	if requestedEndpoint == openAIChatEndpoint && endpointListContains(info.Protocols, modelrouting.ProtocolOpenAIResponses) {
+	if requestedEndpoint == openAIChatEndpoint && endpointListContains(protocols, modelrouting.ProtocolOpenAIResponses) {
 		return openAIResponsesEndpoint, true
 	}
-	if requestedEndpoint == openAIResponsesEndpoint && endpointListContains(info.Protocols, modelrouting.ProtocolOpenAIChat) {
+	if requestedEndpoint == openAIResponsesEndpoint && endpointListContains(protocols, modelrouting.ProtocolOpenAIChat) {
 		return openAIChatEndpoint, true
 	}
 	return "", false
+}
+
+// registeredModelProtocols returns every protocol any active registration for
+// the model declares. A same-named model from another provider must not
+// override the endpoint when the requested protocol is available.
+func registeredModelProtocols(modelName string) []string {
+	protocols := registry.GetGlobalRegistry().GetModelProtocols(modelName)
+	if len(protocols) > 0 {
+		return protocols
+	}
+	baseModel := thinking.ParseSuffix(modelName).ModelName
+	if baseModel != "" && baseModel != modelName {
+		return registry.GetGlobalRegistry().GetModelProtocols(baseModel)
+	}
+	return nil
 }
 
 func endpointListContains(items []string, value string) bool {
